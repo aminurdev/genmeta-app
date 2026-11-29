@@ -8,7 +8,10 @@ import { User } from "../models/user.model.js";
 import { AppPayment } from "../models/appPayment.model.js";
 import { AppPricing } from "../models/appPricing.model.js";
 import { AiAPI } from "../models/aiApiKey.model.js";
-import { resolveAiApiKeyForClient } from "../utils/encrypt.js";
+import {
+  createEncryptedKeyEnvelope,
+  createEphemeralUnlockPayload,
+} from "../utils/encrypt.js";
 import { AppUser, extractDeviceMeta } from "../models/appUser.model.js";
 import { ApiUsageLog } from "../models/apiUsageLog.model.js";
 import { Referral } from "../models/referral.model.js";
@@ -127,13 +130,24 @@ async function buildAppAccountPayload(appDoc, user, deviceMeta = {}) {
       ? Math.max(0, Math.floor((appDoc.expiresAt - now) / (1000 * 60 * 60 * 24)))
       : null;
 
-  const encryptedKeyDoc =
-    planType === PLAN_TYPES.CREDIT ? await AiAPI.findOne({ isActive: true }) : null;
-  const aiApiKey =
-    planType === PLAN_TYPES.CREDIT && encryptedKeyDoc
-      ? resolveAiApiKeyForClient(encryptedKeyDoc.ai_api_key)
+  const isCreditAccountActive =
+    planType === PLAN_TYPES.CREDIT && appDoc.isActive && appDoc.status === "active";
+  const encryptedKeyDoc = isCreditAccountActive
+    ? await AiAPI.findOne({ isActive: true })
+    : null;
+  const envelopeResult =
+    isCreditAccountActive && encryptedKeyDoc
+      ? createEncryptedKeyEnvelope({
+          rawStoredKey: encryptedKeyDoc.ai_api_key,
+          keyDocId: encryptedKeyDoc._id.toString(),
+          appUserId: appDoc._id.toString(),
+          deviceId: deviceMeta.deviceId || null,
+        })
       : null;
-  const aiApiSecret = planType === PLAN_TYPES.CREDIT ? config.encoderKey : null;
+  if (envelopeResult?.vaultKey) {
+    envelopeResult.vaultKey.fill(0);
+  }
+  const encryptedAiKey = envelopeResult?.envelope || null;
 
   const remainingCredit = appDoc.calculateCredit();
   const devices = appDoc.getFormattedDevices(
@@ -162,9 +176,8 @@ async function buildAppAccountPayload(appDoc, user, deviceMeta = {}) {
     expiresIn,
     credit: remainingCredit === Infinity ? null : remainingCredit,
     totalProcess: appDoc.totalProcess || 0,
-    aiApiSecret,
-    aiApiKey,
-    hasAiApiKey: planType === PLAN_TYPES.CREDIT && Boolean(aiApiKey),
+    encryptedAiKey,
+    hasAiApiKey: planType === PLAN_TYPES.CREDIT && Boolean(encryptedAiKey),
     devices,
     maxDevices,
     currentDeviceId: deviceMeta.deviceId || null,
@@ -1893,14 +1906,24 @@ export const validateAppUser = asyncHandler(async (req, res) => {
       : null;
 
   const isCreditPlan = appDoc.plan.type === PLAN_TYPES.CREDIT;
-  const aiApiSecret = isCreditPlan ? config.encoderKey : null;
   const encryptedKeyDoc = isCreditPlan ? await AiAPI.findOne({ isActive: true }) : null;
-  const aiApiKey =
-    isCreditPlan && encryptedKeyDoc
-      ? resolveAiApiKeyForClient(encryptedKeyDoc.ai_api_key)
+  const unlockResult =
+    isCreditPlan && encryptedKeyDoc && req.body?.clientPublicKey
+      ? createEphemeralUnlockPayload({
+          rawStoredKey: encryptedKeyDoc.ai_api_key,
+          keyDocId: encryptedKeyDoc._id.toString(),
+          appUserId: appDoc._id.toString(),
+          deviceId: deviceId || null,
+          clientPublicKey: req.body.clientPublicKey,
+          keyEnvelopeMeta: req.body.keyEnvelopeMeta || null,
+        })
       : null;
 
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.set("Pragma", "no-cache");
+
   return new ApiResponse(200, true, "Account is valid and process allowed.", {
+    appUserId: appDoc._id.toString(),
     appUserKey: appDoc.key,
     key: appDoc.key,
     username: appDoc.username,
@@ -1911,8 +1934,9 @@ export const validateAppUser = asyncHandler(async (req, res) => {
         ? appDoc.expiresAt
         : null,
     expiresIn,
-    aiApiSecret,
-    aiApiKey,
+    encryptedAiKey: unlockResult?.encryptedAiKey || null,
+    aiKeyUnlock: unlockResult?.aiKeyUnlock || null,
+    hasAiApiKey: isCreditPlan && Boolean(encryptedKeyDoc),
     deviceId,
     devices: deviceResult.devices,
     maxDevices: deviceResult.maxDevices,
@@ -1968,13 +1992,22 @@ export const getAppUserStats = asyncHandler(async (req, res) => {
       ? Math.max(0, Math.floor((appDoc.expiresAt - now) / (1000 * 60 * 60 * 24)))
       : null;
 
-  const isCreditPlan = appDoc.plan.type === PLAN_TYPES.CREDIT;
-  const aiApiSecret = isCreditPlan ? config.encoderKey : null;
+  const isCreditPlan =
+    appDoc.plan.type === PLAN_TYPES.CREDIT && appDoc.isActive && appDoc.status === "active";
   const encryptedKeyDoc = isCreditPlan ? await AiAPI.findOne({ isActive: true }) : null;
-  const aiApiKey =
+  const envelopeResult =
     isCreditPlan && encryptedKeyDoc
-      ? resolveAiApiKeyForClient(encryptedKeyDoc.ai_api_key)
+      ? createEncryptedKeyEnvelope({
+          rawStoredKey: encryptedKeyDoc.ai_api_key,
+          keyDocId: encryptedKeyDoc._id.toString(),
+          appUserId: appDoc._id.toString(),
+          deviceId: deviceMeta.deviceId || null,
+        })
       : null;
+  if (envelopeResult?.vaultKey) {
+    envelopeResult.vaultKey.fill(0);
+  }
+  const encryptedAiKey = envelopeResult?.envelope || null;
 
   const remainingCredit = appDoc.calculateCredit();
   const devices = appDoc.getFormattedDevices(
@@ -1982,7 +2015,11 @@ export const getAppUserStats = asyncHandler(async (req, res) => {
     deviceMeta.fingerprint || null
   );
 
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.set("Pragma", "no-cache");
+
   return new ApiResponse(200, true, "User stats retrieved successfully", {
+    appUserId: appDoc._id.toString(),
     appUserKey: appDoc.key,
     key: appDoc.key,
     plan: appDoc.plan,
@@ -1998,8 +2035,8 @@ export const getAppUserStats = asyncHandler(async (req, res) => {
     expiresIn,
     credit: remainingCredit === Infinity ? null : remainingCredit,
     totalProcess: appDoc.totalProcess,
-    aiApiSecret,
-    aiApiKey,
+    encryptedAiKey,
+    hasAiApiKey: isCreditPlan && Boolean(encryptedAiKey),
     devices,
     maxDevices: appDoc.maxDevices || 2,
     currentDeviceId: deviceMeta.deviceId || null,
