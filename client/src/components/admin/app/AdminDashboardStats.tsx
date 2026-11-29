@@ -236,7 +236,7 @@ export default function DashboardStats() {
 
   if (isError || !data?.success || !data?.data) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 min-h-[380px] rounded-xl border border-dashed border-destructive/40 text-center">
+      <div className="flex flex-col items-center justify-center p-8 min-h-95 rounded-xl border border-dashed border-destructive/40 text-center">
         <AlertCircle className="h-10 w-10 text-destructive mb-3" />
         <h3 className="text-lg font-semibold text-foreground">
           Failed to load admin statistics
@@ -829,7 +829,7 @@ export default function DashboardStats() {
                         return (
                           <TableRow key={payment._id || index}>
                             <TableCell>
-                              <div className="flex items-center gap-3 min-w-[180px]">
+                              <div className="flex items-center gap-3 min-w-45">
                                 <Avatar className="h-8 w-8 border shrink-0">
                                   <AvatarImage
                                     src={userObj.avatar || undefined}

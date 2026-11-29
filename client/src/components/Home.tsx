@@ -284,7 +284,7 @@ export default function HomePage({ releaseInfo }: Props) {
 
   return (
     <div className="bg-background text-foreground">
-      <div className="mx-auto max-w-[1300px] md:border-x">
+      <div className="mx-auto max-w-325 md:border-x">
         {/* ------------------------------ Hero ------------------------------ */}
         <section className="relative overflow-hidden">
           <div
@@ -972,7 +972,7 @@ const FOOTER_LINKS: { heading: string; links: { href: string; label: string }[] 
 export const Footer = () => {
   return (
     <footer className="border-t bg-background">
-      <div className="mx-auto max-w-[1300px] px-6 py-14 md:border-x md:px-12">
+      <div className="mx-auto max-w-325 px-6 py-14 md:border-x md:px-12">
         <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-6">
           <div className="sm:col-span-2 md:col-span-2">
             <Link href="/" className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-80">
@@ -1046,7 +1046,7 @@ export const Footer = () => {
             &copy; {new Date().getFullYear()} GenMeta Technologies. All rights
             reserved.
           </p>
-          <div className="w-full max-w-[260px] opacity-80">
+          <div className="w-full max-w-65 opacity-80">
             <Image
               src="/Assets/Payment Gateway Dark.png"
               alt="Supported payment methods"

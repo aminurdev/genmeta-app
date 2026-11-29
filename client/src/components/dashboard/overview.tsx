@@ -136,7 +136,7 @@ export default function Overview() {
 
   if (isError || !overviewRes?.success || !overviewRes.data) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 min-h-[350px] rounded-xl border border-dashed border-destructive/40 text-center">
+      <div className="flex flex-col items-center justify-center p-8 min-h-87.5 rounded-xl border border-dashed border-destructive/40 text-center">
         <AlertCircle className="h-10 w-10 text-destructive mb-3" />
         <h3 className="text-lg font-semibold text-foreground">
           Failed to load overview data
@@ -387,7 +387,7 @@ export default function Overview() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="h-[280px] w-full pt-2">
+            <div className="h-70 w-full pt-2">
               {chartView === "7days" ? (
                 <ProcessChart data={last7DaysProcess} type="daily" />
               ) : (

@@ -44,7 +44,7 @@ export default function NotFound() {
       <Navigation propUser={null} />
 
       <main className="flex-1">
-        <div className="mx-auto max-w-[1300px] md:border-x border-border">
+        <div className="mx-auto max-w-325 md:border-x border-border">
           {/* Hero 404 Section */}
           <section className="relative overflow-hidden">
             <div

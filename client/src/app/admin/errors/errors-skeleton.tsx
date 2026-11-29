@@ -148,7 +148,7 @@ export function ErrorsSkeleton() {
             <Skeleton className="h-3.5 w-60" />
           </CardHeader>
           <CardContent>
-            <Skeleton className="h-[240px] w-full rounded-lg" />
+            <Skeleton className="h-60 w-full rounded-lg" />
           </CardContent>
         </Card>
 

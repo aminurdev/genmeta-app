@@ -620,7 +620,7 @@ export function PricingDashboard() {
                   setPlanPage(1);
                 }}
               >
-                <SelectTrigger className="w-[140px] h-9">
+                <SelectTrigger className="w-35 h-9">
                   <Filter className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -638,7 +638,7 @@ export function PricingDashboard() {
                   setPlanPage(1);
                 }}
               >
-                <SelectTrigger className="w-[145px] h-9">
+                <SelectTrigger className="w-36.25 h-9">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
@@ -844,7 +844,7 @@ export function PricingDashboard() {
                   setPromoPage(1);
                 }}
               >
-                <SelectTrigger className="w-[155px] h-9">
+                <SelectTrigger className="w-38.75 h-9">
                   <Filter className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                   <SelectValue placeholder="Applies to" />
                 </SelectTrigger>
@@ -863,7 +863,7 @@ export function PricingDashboard() {
                   setPromoPage(1);
                 }}
               >
-                <SelectTrigger className="w-[140px] h-9">
+                <SelectTrigger className="w-35 h-9">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>

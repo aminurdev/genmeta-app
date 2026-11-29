@@ -454,7 +454,7 @@ export function AdminReferralDashboard() {
 
             <div className="flex flex-wrap items-center gap-2">
               <Select value={status} onValueChange={handleStatusChange}>
-                <SelectTrigger className="w-full sm:w-[180px] h-9">
+                <SelectTrigger className="w-full sm:w-45 h-9">
                   <Filter className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                   <SelectValue placeholder="Filter status" />
                 </SelectTrigger>
@@ -467,7 +467,7 @@ export function AdminReferralDashboard() {
               </Select>
 
               <Select value={sortBy} onValueChange={handleSortByChange}>
-                <SelectTrigger className="w-[155px] h-9">
+                <SelectTrigger className="w-38.75 h-9">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
@@ -568,7 +568,7 @@ export function AdminReferralDashboard() {
                         className="hover:bg-muted/40"
                       >
                         <TableCell>
-                          <div className="flex items-center gap-3 min-w-[200px]">
+                          <div className="flex items-center gap-3 min-w-50">
                             <Avatar className="h-9 w-9 shrink-0">
                               <AvatarImage
                                 src={row.referrer.avatar || undefined}
@@ -838,7 +838,7 @@ export function AdminReferralDashboard() {
               <div className="flex items-center gap-2">
                 <span>Rows</span>
                 <Select value={String(limit)} onValueChange={handleLimitChange}>
-                  <SelectTrigger className="h-8 w-[68px] text-xs">
+                  <SelectTrigger className="h-8 w-17 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

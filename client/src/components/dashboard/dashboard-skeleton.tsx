@@ -154,15 +154,15 @@ export function UserDashboardSkeleton() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="h-[280px] w-full pt-4 flex flex-col justify-end space-y-4">
-              <div className="h-[220px] w-full flex items-end justify-between gap-2 px-2 sm:px-4 border-b border-border/40 pb-2">
+            <div className="h-70 w-full pt-4 flex flex-col justify-end space-y-4">
+              <div className="h-55 w-full flex items-end justify-between gap-2 px-2 sm:px-4 border-b border-border/40 pb-2">
                 {[45, 75, 55, 90, 60, 85, 70].map((h, i) => (
                   <div
                     key={i}
                     className="flex-1 flex flex-col items-center gap-2 h-full justify-end"
                   >
                     <Skeleton
-                      className="w-full max-w-[42px] rounded-t-md opacity-80"
+                      className="w-full max-w-10.5 rounded-t-md opacity-80"
                       style={{ height: `${h}%` }}
                     />
                     <Skeleton className="h-3 w-8" />

@@ -780,7 +780,7 @@ export default function AdminUserReferralDashboard({
                             {withdrawal.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className="max-w-[240px]">
+                        <TableCell className="max-w-60">
                           <div className="space-y-0.5">
                             <p className="font-mono text-xs truncate">
                               {withdrawal.trx || "—"}

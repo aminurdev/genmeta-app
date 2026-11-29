@@ -106,8 +106,8 @@ export function UsersManagementSkeleton({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[220px] flex flex-col justify-end space-y-3">
-              <div className="h-[170px] w-full flex items-end justify-between gap-2 px-2 border-b border-border/50 pb-2">
+            <div className="h-55 flex flex-col justify-end space-y-3">
+              <div className="h-42.5 w-full flex items-end justify-between gap-2 px-2 border-b border-border/50 pb-2">
                 {[35, 65, 45, 85, 55, 75, 60].map((h, i) => (
                   <Skeleton
                     key={i}
@@ -342,7 +342,7 @@ export function UserProfileSkeleton() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Skeleton className="h-[260px] w-full rounded-lg" />
+            <Skeleton className="h-65 w-full rounded-lg" />
           </CardContent>
         </Card>
 

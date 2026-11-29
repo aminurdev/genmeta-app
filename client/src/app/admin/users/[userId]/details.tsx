@@ -317,7 +317,7 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
 
   if (error || !detailsRes?.success || !detailsRes?.data) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 min-h-[380px] rounded-xl border border-dashed border-destructive/40 text-center">
+      <div className="flex flex-col items-center justify-center p-8 min-h-95 rounded-xl border border-dashed border-destructive/40 text-center">
         <XCircle className="h-10 w-10 text-destructive mb-3" />
         <h3 className="text-lg font-semibold">
           Failed to load user profile
@@ -877,7 +877,7 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
               {user.referredBy && (
                 <div className="flex items-center justify-between gap-2 px-3 py-2.5">
                   <span className="text-muted-foreground">Referred By</span>
-                  <span className="text-right truncate max-w-[200px]">
+                  <span className="text-right truncate max-w-50">
                     {user.referredBy.referrerName ||
                       user.referredBy.referrerEmail ||
                       user.referredBy.referralCode}

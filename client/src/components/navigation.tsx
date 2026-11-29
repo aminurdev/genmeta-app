@@ -114,7 +114,7 @@ export function Navigation({ propUser }: NavigationProps) {
         }`}
       >
         {/* Inner wrapper — matches home page max-width & border */}
-        <div className="mx-auto max-w-[1300px] md:border-x border-border">
+        <div className="mx-auto max-w-325 md:border-x border-border">
           <div
             className={`flex items-center justify-between px-6 transition-all duration-300 md:px-12 ${
               isScrolled ? "h-12" : "h-14"
@@ -189,7 +189,7 @@ export function Navigation({ propUser }: NavigationProps) {
                 </SheetTrigger>
                 <SheetContent
                   side="right"
-                  className="w-[280px] sm:w-[320px] border-l border-border bg-background p-0"
+                  className="w-70 sm:w-80 border-l border-border bg-background p-0"
                 >
                   <div className="flex flex-col h-full">
                     {/* Sheet header */}

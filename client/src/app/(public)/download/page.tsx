@@ -42,7 +42,7 @@ export default async function DownloadPage() {
 
   return (
     <div className="bg-background text-foreground">
-      <div className="mx-auto max-w-[1300px] md:border-x">
+      <div className="mx-auto max-w-325 md:border-x">
         {/* Hero Section */}
         <section className="relative overflow-hidden">
           <div

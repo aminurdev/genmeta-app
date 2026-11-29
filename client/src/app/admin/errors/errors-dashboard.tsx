@@ -778,7 +778,7 @@ export function AdminErrorsDashboard() {
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[230px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-57.5 overflow-y-auto pr-1">
                 {summary.topErrorMessages.map((item) => {
                   const isActiveSearch = debouncedSearch === item.message;
                   return (
@@ -923,7 +923,7 @@ export function AdminErrorsDashboard() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="w-[140px] h-9 text-xs">
+                  <SelectTrigger className="w-35 h-9 text-xs">
                     <Filter className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
                     <SelectValue placeholder="Plan" />
                   </SelectTrigger>
@@ -942,7 +942,7 @@ export function AdminErrorsDashboard() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="w-[140px] h-9 text-xs">
+                  <SelectTrigger className="w-35 h-9 text-xs">
                     <SelectValue placeholder="Date Range" />
                   </SelectTrigger>
                   <SelectContent>
@@ -960,7 +960,7 @@ export function AdminErrorsDashboard() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="w-[155px] h-9 text-xs">
+                  <SelectTrigger className="w-38.75 h-9 text-xs">
                     <SelectValue placeholder="Sort by" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1128,18 +1128,18 @@ export function AdminErrorsDashboard() {
                                   {log.user._id ? (
                                     <Link
                                       href={`/admin/users/${log.user._id}`}
-                                      className="text-sm font-medium hover:text-primary hover:underline truncate max-w-[150px]"
+                                      className="text-sm font-medium hover:text-primary hover:underline truncate max-w-37.5"
                                     >
                                       {log.user.name}
                                     </Link>
                                   ) : (
-                                    <span className="text-sm font-medium truncate max-w-[150px]">
+                                    <span className="text-sm font-medium truncate max-w-37.5">
                                       {log.user.name}
                                     </span>
                                   )}
                                   <PlanTypeBadge type={log.appUser?.plan?.type} />
                                 </div>
-                                <p className="text-xs text-muted-foreground truncate max-w-[200px]">
+                                <p className="text-xs text-muted-foreground truncate max-w-50">
                                   {log.user.email}
                                 </p>
                               </div>
@@ -1174,7 +1174,7 @@ export function AdminErrorsDashboard() {
                               </p>
                             </div>
                           </TableCell>
-                          <TableCell className="max-w-[300px]">
+                          <TableCell className="max-w-75">
                             <button
                               type="button"
                               onClick={() => handleOpenInspect(log)}
@@ -1378,7 +1378,7 @@ export function AdminErrorsDashboard() {
                         setPage(1);
                       }}
                     >
-                      <SelectTrigger className="h-8 w-[70px] text-xs">
+                      <SelectTrigger className="h-8 w-17.5 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

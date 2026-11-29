@@ -915,7 +915,7 @@ export default function SuperAdminPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 lg:max-w-xl lg:justify-end">
-              <div className="relative flex-1 min-w-[200px]">
+              <div className="relative flex-1 min-w-50">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={searchTerm}
@@ -941,7 +941,7 @@ export default function SuperAdminPage() {
                   setStatusFilter(val as "all" | "active" | "disabled")
                 }
               >
-                <SelectTrigger className="w-full sm:w-[155px] h-9">
+                <SelectTrigger className="w-full sm:w-38.75 h-9">
                   <Filter className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
                   <SelectValue />
                 </SelectTrigger>

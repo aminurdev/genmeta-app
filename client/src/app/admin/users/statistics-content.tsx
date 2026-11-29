@@ -65,7 +65,7 @@ function StatsLoadingState() {
             <Skeleton className="h-5 w-44" />
           </CardHeader>
           <CardContent>
-            <Skeleton className="h-[220px] w-full" />
+            <Skeleton className="h-55 w-full" />
           </CardContent>
         </Card>
         <Card className="xl:col-span-5">

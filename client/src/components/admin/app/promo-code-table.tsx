@@ -368,7 +368,7 @@ export function PromoCodeTable({
                 return (
                   <TableRow key={promoCode._id} className="hover:bg-muted/40">
                     <TableCell>
-                      <div className="space-y-1 max-w-[230px]">
+                      <div className="space-y-1 max-w-57.5">
                         <div className="flex items-center gap-1.5">
                           <code className="bg-muted px-2 py-0.5 rounded border text-xs font-mono font-semibold">
                             {promoCode.code}
@@ -597,7 +597,7 @@ export function PromoCodeTable({
                   if (Number.isFinite(next) && next > 0) onLimitChange(next);
                 }}
               >
-                <SelectTrigger className="h-8 w-[68px] text-xs">
+                <SelectTrigger className="h-8 w-17 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

@@ -182,7 +182,7 @@ function TableLoadingSkeleton({ rowCount }: { rowCount: number }) {
             {Array.from({ length: rowCount }).map((_, idx) => (
               <TableRow key={idx}>
                 <TableCell>
-                  <div className="flex items-center gap-3 min-w-[210px]">
+                  <div className="flex items-center gap-3 min-w-52.5">
                     <Skeleton className="h-9 w-9 rounded-full shrink-0" />
                     <div className="space-y-1.5">
                       <Skeleton className="h-4 w-32" />
@@ -567,7 +567,7 @@ export default function AppUserList({
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[140px]">
+              <SelectTrigger className="w-full sm:w-35">
                 <div className="flex items-center gap-1.5 truncate">
                   <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <SelectValue placeholder="Plan" />
@@ -588,7 +588,7 @@ export default function AppUserList({
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[135px]">
+              <SelectTrigger className="w-full sm:w-33.75">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -605,7 +605,7 @@ export default function AppUserList({
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[130px]">
+              <SelectTrigger className="w-full sm:w-32.5">
                 <SelectValue placeholder="Role" />
               </SelectTrigger>
               <SelectContent>
@@ -707,7 +707,7 @@ export default function AppUserList({
                     return (
                       <TableRow key={appUser._id}>
                         <TableCell>
-                          <div className="flex items-center gap-3 min-w-[220px]">
+                          <div className="flex items-center gap-3 min-w-55">
                             <Avatar className="h-9 w-9 border shrink-0">
                               <AvatarImage
                                 src={appUser.avatar || undefined}
@@ -721,7 +721,7 @@ export default function AppUserList({
                               <div className="flex items-center gap-1.5">
                                 <Link
                                   href={`/admin/users/${profileSlug}`}
-                                  className="font-medium text-sm hover:underline truncate max-w-[180px]"
+                                  className="font-medium text-sm hover:underline truncate max-w-45"
                                 >
                                   {appUser.name || appUser.username}
                                 </Link>
@@ -740,7 +740,7 @@ export default function AppUserList({
                                   </Badge>
                                 )}
                               </div>
-                              <p className="text-xs text-muted-foreground truncate max-w-[220px]">
+                              <p className="text-xs text-muted-foreground truncate max-w-55">
                                 {appUser.email || appUser.username}
                               </p>
                             </div>
@@ -1150,7 +1150,7 @@ export default function AppUserList({
                 }}
                 disabled={isFetching}
               >
-                <SelectTrigger className="h-8 w-[76px] text-xs">
+                <SelectTrigger className="h-8 w-19 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

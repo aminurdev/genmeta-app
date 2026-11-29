@@ -145,7 +145,7 @@ export function ReferralDashboard() {
 
   if (isError || !referralResponse?.success || !referralResponse.data) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 min-h-[350px] rounded-xl border border-dashed border-destructive/40 text-center">
+      <div className="flex flex-col items-center justify-center p-8 min-h-87.5 rounded-xl border border-dashed border-destructive/40 text-center">
         <AlertCircle className="h-10 w-10 text-destructive mb-3" />
         <h3 className="text-lg font-semibold text-foreground">
           Failed to load referral data
@@ -627,7 +627,7 @@ export function ReferralDashboard() {
                         requestWithdrawMutation.isPending ||
                         !mobileNumber.trim()
                       }
-                      className="min-w-[120px]"
+                      className="min-w-30"
                     >
                       {requestWithdrawMutation.isPending
                         ? "Submitting..."
@@ -683,7 +683,7 @@ export function ReferralDashboard() {
                       {referredUsers.map((refUser) => (
                         <TableRow key={refUser.id}>
                           <TableCell>
-                            <div className="flex flex-col min-w-[160px]">
+                            <div className="flex flex-col min-w-40">
                               <span className="font-medium text-foreground">
                                 {refUser.name}
                               </span>
@@ -769,7 +769,7 @@ export function ReferralDashboard() {
                           key={item._id || `${item.user._id}-${item.createdAt}-${idx}`}
                         >
                           <TableCell>
-                            <div className="flex flex-col min-w-[160px]">
+                            <div className="flex flex-col min-w-40">
                               <span className="font-medium text-foreground">
                                 {item.user.name}
                               </span>

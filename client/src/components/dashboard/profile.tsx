@@ -106,7 +106,7 @@ export default function Profile() {
 
   if (isError || !profileRes?.success || !profileRes.data) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 min-h-[350px] rounded-xl border border-dashed border-destructive/40 text-center">
+      <div className="flex flex-col items-center justify-center p-8 min-h-87.5 rounded-xl border border-dashed border-destructive/40 text-center">
         <AlertCircle className="h-10 w-10 text-destructive mb-3" />
         <h3 className="text-lg font-semibold text-foreground">
           Failed to load profile

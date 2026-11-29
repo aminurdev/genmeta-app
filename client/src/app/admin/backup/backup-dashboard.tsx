@@ -858,7 +858,7 @@ export function BackupDashboard() {
 
           <CardContent>
             {filteredSourceCollections.length > 0 ? (
-              <div className="max-h-[340px] overflow-y-auto rounded-md border divide-y">
+              <div className="max-h-85 overflow-y-auto rounded-md border divide-y">
                 {filteredSourceCollections.map((col) => {
                   const lastSyncedCol = lastSyncByCollection.get(col.name);
                   return (
@@ -1131,7 +1131,7 @@ export function BackupDashboard() {
 
             {/* Search + Trigger Filter + Reset */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 lg:max-w-xl lg:justify-end">
-              <div className="relative flex-1 min-w-[200px]">
+              <div className="relative flex-1 min-w-50">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={searchInput}
@@ -1158,7 +1158,7 @@ export function BackupDashboard() {
                   setPage(1);
                 }}
               >
-                <SelectTrigger className="w-full sm:w-[165px] h-9">
+                <SelectTrigger className="w-full sm:w-41.25 h-9">
                   <Filter className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
                   <SelectValue placeholder="All Triggers" />
                 </SelectTrigger>
@@ -1230,7 +1230,7 @@ export function BackupDashboard() {
                           <div className="space-y-1">
                             <TriggerBadge triggeredBy={backup.triggeredBy} />
                             {backup.triggeredByUser?.name && (
-                              <p className="text-xs text-muted-foreground truncate max-w-[160px]">
+                              <p className="text-xs text-muted-foreground truncate max-w-40">
                                 {backup.triggeredByUser.name}
                               </p>
                             )}
@@ -1393,7 +1393,7 @@ export function BackupDashboard() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-8 w-[72px] text-xs">
+                  <SelectTrigger className="h-8 w-18 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1514,7 +1514,7 @@ export function BackupDashboard() {
                     )
                   }
                 >
-                  <SelectTrigger className="w-full sm:w-[140px] h-9">
+                  <SelectTrigger className="w-full sm:w-35 h-9">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1549,7 +1549,7 @@ export function BackupDashboard() {
                           <TableCell className="text-right tabular-nums text-sm">
                             {col.documentsCount.toLocaleString()}
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground max-w-[260px] break-words">
+                          <TableCell className="text-xs text-muted-foreground max-w-65 break-words">
                             {col.error ? (
                               <span className="text-rose-600 dark:text-rose-400">
                                 {col.error}

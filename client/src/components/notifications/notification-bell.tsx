@@ -115,7 +115,7 @@ export function NotificationBell({ scope, className }: NotificationBellProps) {
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow-xs ring-2 ring-background">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow-xs ring-2 ring-background">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -125,7 +125,7 @@ export function NotificationBell({ scope, className }: NotificationBellProps) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[330px] sm:w-[370px] p-0 shadow-lg rounded-xl border-border/80 overflow-hidden"
+        className="w-82.5 sm:w-92.5 p-0 shadow-lg rounded-xl border-border/80 overflow-hidden"
       >
         {/* Compact Top Bar */}
         <div className="flex items-center justify-between gap-2 border-b px-3.5 py-2.5">
@@ -210,7 +210,7 @@ export function NotificationBell({ scope, className }: NotificationBellProps) {
             </p>
           </div>
         ) : (
-          <ScrollArea className="max-h-[340px] overflow-y-auto">
+          <ScrollArea className="max-h-85 overflow-y-auto">
             <div className="divide-y">
               {notifications.map((item) => (
                 <div

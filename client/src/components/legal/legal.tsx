@@ -20,7 +20,7 @@ export function LegalLayout({
 }) {
   return (
     <main className="bg-background text-foreground">
-      <div className="mx-auto max-w-[1300px] px-6 py-16 md:py-24">
+      <div className="mx-auto max-w-325 px-6 py-16 md:py-24">
         <header className="mb-12 border-b pb-10">
           <h1 className="text-balance text-4xl font-semibold tracking-[-0.04em] md:text-5xl">
             {title}

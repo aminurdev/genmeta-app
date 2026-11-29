@@ -540,7 +540,7 @@ export function PricingTable({
                   if (Number.isFinite(next) && next > 0) onLimitChange(next);
                 }}
               >
-                <SelectTrigger className="h-8 w-[68px] text-xs">
+                <SelectTrigger className="h-8 w-17 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

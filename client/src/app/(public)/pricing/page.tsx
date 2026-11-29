@@ -388,7 +388,7 @@ Please provide payment instructions for international payment. Thank you!`;
 
   return (
     <div className="bg-background text-foreground">
-      <div className="mx-auto max-w-[1300px] md:border-x">
+      <div className="mx-auto max-w-325 md:border-x">
         {/* ------------------------------ Hero ------------------------------ */}
         <section className="relative overflow-hidden">
           <div

@@ -173,7 +173,7 @@ export function PaymentReceiptCard({
   };
 
   return (
-    <div className="lg:sticky lg:top-24 print:static print:mx-auto print:w-full print:max-w-[380px]">
+    <div className="lg:sticky lg:top-24 print:static print:mx-auto print:w-full print:max-w-95">
       {/* Real Printed Paper Receipt */}
       <div className="relative">
         <div className="bg-white text-neutral-900 dark:bg-zinc-950 dark:text-zinc-100 border border-b-0 border-border/80 rounded-t-sm px-6 pt-7 pb-6 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.10)] dark:shadow-none print:bg-white print:text-neutral-900 print:border-neutral-300 print:shadow-none">

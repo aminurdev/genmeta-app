@@ -219,8 +219,8 @@ export function AdminDashboardSkeleton({
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="h-[260px] flex flex-col justify-end pt-2">
-                <div className="w-full h-[210px] relative flex items-end">
+              <div className="h-65 flex flex-col justify-end pt-2">
+                <div className="w-full h-52.5 relative flex items-end">
                   <svg
                     className={`w-full h-full opacity-20 ${chart.colorClass}`}
                     viewBox="0 0 500 200"

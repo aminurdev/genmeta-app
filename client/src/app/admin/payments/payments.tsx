@@ -967,7 +967,7 @@ export function PaymentHistoryPage() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="w-[135px] h-9">
+                <SelectTrigger className="w-33.75 h-9">
                   <Filter className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -987,7 +987,7 @@ export function PaymentHistoryPage() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="w-[140px] h-9">
+                <SelectTrigger className="w-35 h-9">
                   <SelectValue placeholder="Gateway" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1064,7 +1064,7 @@ export function PaymentHistoryPage() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="w-[125px] h-9">
+                <SelectTrigger className="w-31.25 h-9">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1183,7 +1183,7 @@ export function PaymentHistoryPage() {
                           </TableCell>
 
                           <TableCell>
-                            <div className="flex items-center gap-2.5 min-w-[180px]">
+                            <div className="flex items-center gap-2.5 min-w-45">
                               <Avatar className="h-8 w-8 shrink-0">
                                 <AvatarImage
                                   src={customer.avatar || undefined}
@@ -1214,7 +1214,7 @@ export function PaymentHistoryPage() {
                           </TableCell>
 
                           <TableCell>
-                            <div className="space-y-1 max-w-[230px]">
+                            <div className="space-y-1 max-w-57.5">
                               <div className="flex items-center gap-1">
                                 <code className="bg-muted px-1.5 py-0.5 rounded text-[11px] font-mono truncate">
                                   {payment.paymentID}
@@ -1266,7 +1266,7 @@ export function PaymentHistoryPage() {
 
                           <TableCell>
                             <div className="space-y-1">
-                              <p className="text-sm font-medium truncate max-w-[160px]">
+                              <p className="text-sm font-medium truncate max-w-40">
                                 {payment.plan?.name || "Plan"}
                               </p>
                               <div className="flex flex-wrap items-center gap-1">
@@ -1458,7 +1458,7 @@ export function PaymentHistoryPage() {
                     }
                   }}
                 >
-                  <SelectTrigger className="h-8 w-[68px] text-xs">
+                  <SelectTrigger className="h-8 w-17 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1680,7 +1680,7 @@ export function PaymentHistoryPage() {
                           className="hover:bg-muted/40"
                         >
                           <TableCell>
-                            <div className="space-y-1 max-w-[210px]">
+                            <div className="space-y-1 max-w-52.5">
                               <div className="flex items-center gap-1">
                                 <code className="bg-muted px-1.5 py-0.5 rounded text-[11px] font-mono truncate">
                                   {tx.invoiceNumber || "—"}
@@ -1716,7 +1716,7 @@ export function PaymentHistoryPage() {
                           </TableCell>
 
                           <TableCell>
-                            <div className="min-w-[160px]">
+                            <div className="min-w-40">
                               {customer.id ? (
                                 <Link
                                   href={`/admin/users/${encodeURIComponent(customer.id)}`}
@@ -1737,7 +1737,7 @@ export function PaymentHistoryPage() {
 
                           <TableCell>
                             <div className="space-y-1">
-                              <p className="text-sm font-medium truncate max-w-[150px]">
+                              <p className="text-sm font-medium truncate max-w-37.5">
                                 {tx.plan?.name || "—"}
                               </p>
                               <div className="flex flex-wrap gap-1">
@@ -1934,7 +1934,7 @@ export function PaymentHistoryPage() {
                     }
                   }}
                 >
-                  <SelectTrigger className="h-8 w-[68px] text-xs">
+                  <SelectTrigger className="h-8 w-17 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
