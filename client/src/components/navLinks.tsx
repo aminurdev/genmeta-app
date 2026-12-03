@@ -7,6 +7,7 @@ import {
   Laptop,
   PanelLeft,
   ChevronRight,
+  Search,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -19,6 +20,11 @@ export function NavLinks() {
       href: "/",
       label: "Home",
       icon: <Home className="h-5 w-5 inline-block mr-2" />,
+    },
+    {
+      href: "/adobe-stock-research",
+      label: "Stock Research",
+      icon: <Search className="h-5 w-5 inline-block mr-2" />,
     },
     {
       href: "/pricing",
@@ -75,6 +81,12 @@ export function MobileNavLinks({ onLinkClick }: MobileNavLinksProps) {
       label: "Home",
       icon: <Home className="h-5 w-5" />,
       description: "Back to homepage",
+    },
+    {
+      href: "/adobe-stock-research",
+      label: "Stock Research",
+      icon: <Search className="h-5 w-5" />,
+      description: "Adobe Stock scraper & analyzer",
     },
     {
       href: "/pricing",
