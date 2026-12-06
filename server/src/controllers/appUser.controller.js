@@ -1843,7 +1843,7 @@ export const validateAppUser = asyncHandler(async (req, res) => {
     });
   }
 
-  const { processCount = 1 } = req.body;
+  const { processCount = 1, processFileCount } = req.body;
 
   if (!key) {
     throw new ApiError(400, "App user key is required in headers.");
@@ -1857,6 +1857,10 @@ export const validateAppUser = asyncHandler(async (req, res) => {
   if (isNaN(count) || count < 1) {
     throw new ApiError(400, "Valid process count is required (must be a positive number).");
   }
+
+  const parsedFileCount = parseInt(processFileCount, 10);
+  const fileCount =
+    !isNaN(parsedFileCount) && parsedFileCount >= 1 ? parsedFileCount : count;
 
   const appDoc = await AppUser.findOne({ key });
   if (!appDoc) {
@@ -1893,9 +1897,19 @@ export const validateAppUser = asyncHandler(async (req, res) => {
   }
   await appDoc.save();
 
-  if (!appDoc.canProcess(count)) {
-    const limit = appDoc.plan.type === PLAN_TYPES.FREE ? 5 : appDoc.credit;
-    throw new ApiError(429, `You need ${count} credits but have ${limit} remaining.`);
+  // Free plan burns 1 credit per file; paid credit plan burns 1 credit per batch
+  const requiredCredits =
+    appDoc.plan?.type === PLAN_TYPES.FREE ? fileCount : count;
+
+  if (!appDoc.canProcess(requiredCredits)) {
+    const remaining = Math.max(
+      0,
+      Number.isFinite(appDoc.credit) ? appDoc.credit : 0
+    );
+    throw new ApiError(
+      429,
+      `You need ${requiredCredits} credits but have ${remaining} remaining.`
+    );
   }
 
   const now = new Date();
@@ -2177,7 +2191,7 @@ export const processAppUsage = asyncHandler(async (req, res) => {
   const appDoc = await AppUser.findOne({ key });
   if (!appDoc) throw new ApiError(404, "App user not found.");
 
-  const creditUsed = parseInt(processCount, 10) || 0;
+  const batchCount = parseInt(processCount, 10) || 0;
   const fileCount = parseInt(processFileCount, 10) || 0;
   const failed = parseInt(failedCount, 10) || 0;
   const errorMsg = failedErrors || "";
@@ -2190,9 +2204,19 @@ export const processAppUsage = asyncHandler(async (req, res) => {
     throw new ApiError(403, "App user account is not valid or active.");
   }
 
+  // Server-side credit calculation:
+  // Free plan burns 1 credit per processed file; paid credit plan burns 1 credit per batch
+  const isFreePlan = appDoc.plan?.type === PLAN_TYPES.FREE;
+  const creditUsed = isFreePlan
+    ? fileCount > 0
+      ? fileCount
+      : batchCount
+    : batchCount;
+  const effectiveFileCount = fileCount > 0 ? fileCount : creditUsed;
+
   if (creditUsed > 0) {
     try {
-      await appDoc.useCredit(creditUsed, fileCount);
+      await appDoc.useCredit(creditUsed, effectiveFileCount);
     } catch (error) {
       const effectiveFailed = failed > 0 ? failed : 1;
       await logFailedProcess(appDoc, effectiveFailed, error.message);
@@ -2209,7 +2233,12 @@ export const processAppUsage = asyncHandler(async (req, res) => {
   }
 
   // Update normalized usage ledger
-  await upsertApiUsageLog(appDoc, { creditUsed, fileCount, failed, errorMsg });
+  await upsertApiUsageLog(appDoc, {
+    creditUsed,
+    fileCount: effectiveFileCount,
+    failed,
+    errorMsg,
+  });
 
   const remainingCredit = appDoc.calculateCredit();
 

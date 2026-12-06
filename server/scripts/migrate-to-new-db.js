@@ -5,10 +5,10 @@ dotenv.config();
 
 function parseCliArgs(argv) {
   const args = {
-    sourceUri: process.env.SOURCE_URI || "mongodb://localhost:27017",
-    sourceDbName: process.env.SOURCE_DB || "GenMeta_old",
-    targetUri: process.env.TARGET_URI || process.env.MONGODB_URI || "mongodb://127.0.0.1:27017",
-    targetDbName: process.env.TARGET_DB || process.env.DB_NAME || "GenMetaApp",
+    sourceUri: "mongodb://localhost:27017",
+    sourceDbName: "GenMetaApp",
+    targetUri: "mongodb://127.0.0.1:27017",
+    targetDbName: "GenMeta_V2",
     dropTarget: false,
     dryRun: false,
     includeLegacyOrders: true,

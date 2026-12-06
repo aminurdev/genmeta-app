@@ -278,7 +278,8 @@ appUserSchema.methods.useCredit = async function (creditUsed = 1, processFileCou
   processFileCount = Math.max(1, parseInt(processFileCount, 10) || 1);
 
   if (this.plan?.type === PLAN_TYPES.FREE || this.plan?.type === PLAN_TYPES.CREDIT) {
-    this.credit -= creditUsed;
+    const currentCredit = Number.isFinite(this.credit) ? this.credit : 0;
+    this.credit = Math.max(0, currentCredit - creditUsed);
 
     if (this.credit <= 0 && this.plan.type === PLAN_TYPES.CREDIT) {
       this.downgradeToPlan(PLAN_TYPES.FREE, "zero_credit");
