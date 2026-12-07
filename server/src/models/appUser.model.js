@@ -599,7 +599,69 @@ appUserSchema.methods.getFormattedDevices = function (currentDeviceId = null, cu
   });
 };
 
-// Method: Verify, register, or update a device (with optional replacement)
+// Method: Verify that a device is ALREADY registered on this account (never auto-registers)
+appUserSchema.methods.verifyRegisteredDevice = function (deviceMeta = {}) {
+  this.syncDevicesList();
+  const maxAllowed = this.maxDevices || 2;
+  const {
+    deviceId,
+    fingerprint = null,
+    deviceName = "Desktop Device",
+    platform = "unknown",
+    osVersion = "",
+    arch = "",
+    cpuModel = "",
+    appVersion = "",
+    ipAddress = "",
+  } = deviceMeta;
+
+  if (!deviceId) {
+    return {
+      authorized: false,
+      code: "DEVICE_ID_REQUIRED",
+      device: null,
+      devices: this.getFormattedDevices(),
+      maxDevices: maxAllowed,
+    };
+  }
+
+  const existing = this.findMatchingDevice(deviceId, fingerprint);
+  if (!existing) {
+    return {
+      authorized: false,
+      code: "DEVICE_REVOKED",
+      device: null,
+      devices: this.getFormattedDevices(deviceId, fingerprint),
+      maxDevices: maxAllowed,
+    };
+  }
+
+  const now = new Date();
+  existing.deviceId = deviceId;
+  if (fingerprint) existing.fingerprint = fingerprint;
+  if (deviceName && deviceName !== "Desktop Device") existing.deviceName = deviceName;
+  if (platform && platform !== "unknown") existing.platform = platform;
+  if (osVersion) existing.osVersion = osVersion;
+  if (arch) existing.arch = arch;
+  if (cpuModel) existing.cpuModel = cpuModel;
+  if (appVersion) existing.appVersion = appVersion;
+  if (ipAddress) existing.ipAddress = ipAddress;
+  existing.lastActiveAt = now;
+
+  this.allowedDevices = this.devices.map((d) => d.deviceId);
+  this.markModified("devices");
+  this.markModified("allowedDevices");
+
+  return {
+    authorized: true,
+    code: null,
+    device: existing,
+    devices: this.getFormattedDevices(deviceId, fingerprint),
+    maxDevices: maxAllowed,
+  };
+};
+
+// Method: Verify, register, or update a device (used during login)
 appUserSchema.methods.registerOrUpdateDevice = function (
   deviceMeta = {},
   { replaceDeviceId = null } = {}

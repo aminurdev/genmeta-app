@@ -1,7 +1,6 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
 import passport from "passport";
-import jwt from "jsonwebtoken";
 import config from "../config/index.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { User } from "../models/user.model.js";
@@ -107,19 +106,10 @@ export const findOrCreateAppUser = async (user) => {
   return appUser;
 };
 
-function createDeviceChallengeToken(user, appUserDoc, deviceMeta) {
-  return jwt.sign(
-    {
-      purpose: "device_replace",
-      userId: user._id.toString(),
-      appUserId: appUserDoc._id.toString(),
-      appUserKey: appUserDoc.key,
-      pendingDeviceId: deviceMeta?.deviceId || null,
-    },
-    config.access_token_secret,
-    { expiresIn: "10m" }
-  );
-}
+const DEVICE_REVOKED_MESSAGE =
+  "This device has been removed from your account. Please sign in again to continue.";
+const WEB_DASHBOARD_ONLY_DEVICE_MESSAGE =
+  "Devices can only be removed from your GenMeta web dashboard.";
 
 async function buildAppAccountPayload(appDoc, user, deviceMeta = {}) {
   const now = new Date();
@@ -363,7 +353,7 @@ export const googleCallback = asyncHandler(async (req, res, next) => {
 });
 
 export const appUserLogin = asyncHandler(async (req, res) => {
-  const { email, password, replaceDeviceId } = req.body;
+  const { email, password } = req.body;
 
   if (!email || !password) {
     throw new ApiError(400, "Email and password are required");
@@ -427,15 +417,12 @@ export const appUserLogin = asyncHandler(async (req, res) => {
   }
 
   const deviceMeta = extractDeviceMeta(req);
-  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta, {
-    replaceDeviceId: replaceDeviceId || null,
-  });
+  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta);
 
   if (!deviceResult.allowed) {
-    const deviceChallengeToken = createDeviceChallengeToken(user, appUserDoc, deviceMeta);
     throw new ApiError(
       403,
-      `Device limit reached (${deviceResult.maxDevices}/${deviceResult.maxDevices} devices active). Please deactivate an existing device to continue.`,
+      `Device limit reached (${deviceResult.maxDevices}/${deviceResult.maxDevices} devices active). Please remove an existing device from your web dashboard to sign in on this computer.`,
       [],
       "",
       {
@@ -445,7 +432,6 @@ export const appUserLogin = asyncHandler(async (req, res) => {
           maxDevices: deviceResult.maxDevices,
           devices: deviceResult.devices,
           currentDevice: deviceMeta,
-          deviceChallengeToken,
         },
       }
     );
@@ -472,7 +458,6 @@ export const appUserLogin = asyncHandler(async (req, res) => {
 
 export const verifyGoogle = asyncHandler(async (req, res) => {
   const user = req.user;
-  const { replaceDeviceId } = req.body || {};
   const appUserDoc = await findOrCreateAppUser(user);
 
   if (!appUserDoc.isValid()) {
@@ -487,15 +472,12 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
   }
 
   const deviceMeta = extractDeviceMeta(req);
-  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta, {
-    replaceDeviceId: replaceDeviceId || null,
-  });
+  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta);
 
   if (!deviceResult.allowed) {
-    const deviceChallengeToken = createDeviceChallengeToken(user, appUserDoc, deviceMeta);
     throw new ApiError(
       403,
-      `Device limit reached (${deviceResult.maxDevices}/${deviceResult.maxDevices} devices active). Please deactivate an existing device to continue.`,
+      `Device limit reached (${deviceResult.maxDevices}/${deviceResult.maxDevices} devices active). Please remove an existing device from your web dashboard to sign in on this computer.`,
       [],
       "",
       {
@@ -505,7 +487,6 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
           maxDevices: deviceResult.maxDevices,
           devices: deviceResult.devices,
           currentDevice: deviceMeta,
-          deviceChallengeToken,
         },
       }
     );
@@ -530,105 +511,15 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
   }).send(res);
 });
 
-export const replaceDeviceAndLogin = asyncHandler(async (req, res) => {
-  const { deviceChallengeToken, removeDeviceId } = req.body;
-
-  if (!deviceChallengeToken || !removeDeviceId) {
-    throw new ApiError(400, "Device challenge token and target device ID are required");
-  }
-
-  let decoded;
-  try {
-    decoded = jwt.verify(deviceChallengeToken, config.access_token_secret);
-  } catch {
-    throw new ApiError(
-      401,
-      "Device authorization session expired. Please sign in again.",
-      [],
-      "",
-      { code: "CHALLENGE_EXPIRED" }
-    );
-  }
-
-  const targetAppUserId = decoded.appUserId;
-  const targetKey = decoded.appUserKey;
-  if (decoded.purpose !== "device_replace" || (!targetAppUserId && !targetKey)) {
-    throw new ApiError(401, "Invalid device challenge token");
-  }
-
-  const appUserDoc = await (
-    targetAppUserId
-      ? AppUser.findById(targetAppUserId)
-      : AppUser.findOne({ key: targetKey })
-  ).populate("userId", "name email avatar role isDisabled");
-
-  if (!appUserDoc) {
-    throw new ApiError(404, "App user profile not found");
-  }
-
-  const user = appUserDoc.userId;
-  if (user?.isDisabled || appUserDoc.status === "suspended" || !appUserDoc.isActive) {
-    throw new ApiError(403, "Account is suspended or disabled", [], "", {
-      code: "ACCOUNT_SUSPENDED",
-    });
-  }
-
-  const deviceMeta = extractDeviceMeta(req);
-  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta, {
-    replaceDeviceId: removeDeviceId,
+export const replaceDeviceAndLogin = asyncHandler(async () => {
+  throw new ApiError(403, WEB_DASHBOARD_ONLY_DEVICE_MESSAGE, [], "", {
+    code: "WEB_DASHBOARD_REQUIRED",
   });
-
-  if (!deviceResult.allowed) {
-    throw new ApiError(
-      403,
-      "Could not activate this device. Please select a valid active device to replace.",
-      [],
-      "",
-      {
-        code: "DEVICE_LIMIT_REACHED",
-        data: {
-          code: "DEVICE_LIMIT_REACHED",
-          maxDevices: deviceResult.maxDevices,
-          devices: deviceResult.devices,
-          currentDevice: deviceMeta,
-          deviceChallengeToken,
-        },
-      }
-    );
-  }
-
-  await appUserDoc.save();
-  const account = await buildAppAccountPayload(appUserDoc, user, deviceMeta);
-
-  return new ApiResponse(200, true, "Device activated and login successful", {
-    user: {
-      _id: user?._id || appUserDoc.userId,
-      name: user?.name || appUserDoc.username || "User",
-      email: user?.email || appUserDoc.username,
-      avatar: user?.avatar || null,
-      role: user?.role || "user",
-    },
-    appUserKey: appUserDoc.key,
-    apiKey: appUserDoc.key,
-    account,
-    devices: deviceResult.devices,
-    maxDevices: deviceResult.maxDevices,
-  }).send(res);
 });
 
-export const appUserLogout = asyncHandler(async (req, res) => {
-  const key = extractAppUserKey(req);
-  const deviceMeta = extractDeviceMeta(req);
-  const releaseDevice = req.body?.releaseDevice !== false;
-
-  if (key && deviceMeta.deviceId && releaseDevice) {
-    const appUserDoc = await AppUser.findOne({ key });
-    if (appUserDoc) {
-      appUserDoc.removeDevice(deviceMeta.deviceId);
-      await appUserDoc.save();
-    }
-  }
-
+export const appUserLogout = asyncHandler(async (_req, res) => {
+  // Devices are only removed via the web dashboard (which enforces the 24h cooldown).
+  // Logging out clears the local desktop session while keeping the device slot intact.
   return new ApiResponse(200, true, "Logged out successfully").send(res);
 });
 
@@ -1878,22 +1769,16 @@ export const validateAppUser = asyncHandler(async (req, res) => {
     });
   }
 
-  const deviceResult = appDoc.registerOrUpdateDevice(deviceMeta);
-  if (!deviceResult.allowed) {
-    throw new ApiError(
-      403,
-      `This account is already used on ${deviceResult.maxDevices} devices. No more devices allowed.`,
-      [],
-      "",
-      {
-        code: "DEVICE_LIMIT_REACHED",
-        data: {
-          code: "DEVICE_LIMIT_REACHED",
-          devices: deviceResult.devices,
-          maxDevices: deviceResult.maxDevices,
-        },
-      }
-    );
+  const deviceCheck = appDoc.verifyRegisteredDevice(deviceMeta);
+  if (!deviceCheck.authorized) {
+    throw new ApiError(403, DEVICE_REVOKED_MESSAGE, [], "", {
+      code: "DEVICE_REVOKED",
+      data: {
+        code: "DEVICE_REVOKED",
+        devices: deviceCheck.devices,
+        maxDevices: deviceCheck.maxDevices,
+      },
+    });
   }
   await appDoc.save();
 
@@ -1952,8 +1837,8 @@ export const validateAppUser = asyncHandler(async (req, res) => {
     aiKeyUnlock: unlockResult?.aiKeyUnlock || null,
     hasAiApiKey: isCreditPlan && Boolean(encryptedKeyDoc),
     deviceId,
-    devices: deviceResult.devices,
-    maxDevices: deviceResult.maxDevices,
+    devices: deviceCheck.devices,
+    maxDevices: deviceCheck.maxDevices,
     remainingCredit: appDoc.credit === Infinity ? null : appDoc.credit,
   }).send(res);
 });
@@ -1977,22 +1862,16 @@ export const getAppUserStats = asyncHandler(async (req, res) => {
 
   const deviceMeta = extractDeviceMeta(req);
   if (deviceMeta.deviceId) {
-    const deviceResult = appDoc.registerOrUpdateDevice(deviceMeta);
-    if (!deviceResult.allowed) {
-      throw new ApiError(
-        403,
-        `This device is no longer authorized. Your account is active on ${deviceResult.maxDevices} other devices.`,
-        [],
-        "",
-        {
+    const deviceCheck = appDoc.verifyRegisteredDevice(deviceMeta);
+    if (!deviceCheck.authorized) {
+      throw new ApiError(403, DEVICE_REVOKED_MESSAGE, [], "", {
+        code: "DEVICE_REVOKED",
+        data: {
           code: "DEVICE_REVOKED",
-          data: {
-            code: "DEVICE_REVOKED",
-            devices: deviceResult.devices,
-            maxDevices: deviceResult.maxDevices,
-          },
-        }
-      );
+          devices: deviceCheck.devices,
+          maxDevices: deviceCheck.maxDevices,
+        },
+      });
     }
   }
 
@@ -2077,6 +1956,26 @@ export const getAppDevices = asyncHandler(async (req, res) => {
   }
 
   const deviceMeta = extractDeviceMeta(req);
+  if (deviceMeta.deviceId) {
+    const existingDevice = appDoc.findMatchingDevice(
+      deviceMeta.deviceId,
+      deviceMeta.fingerprint
+    );
+    if (!existingDevice) {
+      throw new ApiError(403, DEVICE_REVOKED_MESSAGE, [], "", {
+        code: "DEVICE_REVOKED",
+        data: {
+          code: "DEVICE_REVOKED",
+          devices: appDoc.getFormattedDevices(
+            deviceMeta.deviceId,
+            deviceMeta.fingerprint
+          ),
+          maxDevices: appDoc.maxDevices || 2,
+        },
+      });
+    }
+  }
+
   const devices = appDoc.getFormattedDevices(
     deviceMeta.deviceId || null,
     deviceMeta.fingerprint || null
@@ -2092,50 +1991,10 @@ export const getAppDevices = asyncHandler(async (req, res) => {
 /**
  * REMOVE a specific registered device from an App User (from Desktop App)
  */
-export const removeAppDevice = asyncHandler(async (req, res) => {
-  const key = extractAppUserKey(req);
-  const targetDeviceId = req.params.deviceId || req.body?.deviceId;
-
-  if (!key) {
-    throw new ApiError(400, "App user key is required.");
-  }
-  if (!targetDeviceId) {
-    throw new ApiError(400, "Target device ID is required.");
-  }
-
-  const appDoc = await AppUser.findOne({ key });
-  if (!appDoc) {
-    throw new ApiError(404, "App user not found.");
-  }
-
-  const callerMeta = extractDeviceMeta(req);
-  if (callerMeta.deviceId) {
-    const callerDevice = appDoc.findMatchingDevice(callerMeta.deviceId, callerMeta.fingerprint);
-    if (!callerDevice && appDoc.devices.length >= (appDoc.maxDevices || 2)) {
-      throw new ApiError(403, "Unauthorized device cannot remove other devices.", [], "", {
-        code: "DEVICE_REVOKED",
-      });
-    }
-  }
-
-  const removed = appDoc.removeDevice(targetDeviceId);
-  if (!removed) {
-    throw new ApiError(404, "Device not found on this account.");
-  }
-
-  await appDoc.save();
-
-  const devices = appDoc.getFormattedDevices(
-    callerMeta.deviceId || null,
-    callerMeta.fingerprint || null
-  );
-
-  return new ApiResponse(200, true, "Device removed successfully", {
-    removedDeviceId: targetDeviceId,
-    devices,
-    maxDevices: appDoc.maxDevices || 2,
-    currentDeviceId: callerMeta.deviceId || null,
-  }).send(res);
+export const removeAppDevice = asyncHandler(async () => {
+  throw new ApiError(403, WEB_DASHBOARD_ONLY_DEVICE_MESSAGE, [], "", {
+    code: "WEB_DASHBOARD_REQUIRED",
+  });
 });
 
 async function upsertApiUsageLog(
