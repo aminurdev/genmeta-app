@@ -2043,12 +2043,18 @@ async function upsertApiUsageLog(
  */
 export const processAppUsage = asyncHandler(async (req, res) => {
   const key = extractAppUserKey(req);
+  const deviceMeta = extractDeviceMeta(req);
   const { processCount, processFileCount, failedCount, failedErrors } = req.body;
 
   if (!key) throw new ApiError(400, "App user key is required in headers.");
 
   const appDoc = await AppUser.findOne({ key });
   if (!appDoc) throw new ApiError(404, "App user not found.");
+
+  const deviceCheck = deviceMeta.deviceId
+    ? appDoc.verifyRegisteredDevice(deviceMeta)
+    : null;
+  const isDeviceRevoked = Boolean(deviceCheck && !deviceCheck.authorized);
 
   const batchCount = parseInt(processCount, 10) || 0;
   const fileCount = parseInt(processFileCount, 10) || 0;
@@ -2072,6 +2078,17 @@ export const processAppUsage = asyncHandler(async (req, res) => {
       : batchCount
     : batchCount;
   const effectiveFileCount = fileCount > 0 ? fileCount : creditUsed;
+
+  if (isDeviceRevoked && creditUsed === 0 && failed === 0) {
+    throw new ApiError(403, DEVICE_REVOKED_MESSAGE, [], "", {
+      code: "DEVICE_REVOKED",
+      data: {
+        code: "DEVICE_REVOKED",
+        devices: deviceCheck.devices,
+        maxDevices: deviceCheck.maxDevices,
+      },
+    });
+  }
 
   if (creditUsed > 0) {
     try {
@@ -2111,6 +2128,7 @@ export const processAppUsage = asyncHandler(async (req, res) => {
     monthlyProcess: Object.fromEntries(appDoc.monthlyProcess || new Map()),
     totalFailedProcess: appDoc.totalFailedProcess,
     failedProcess: Object.fromEntries(appDoc.failedProcess || new Map()),
+    deviceRevoked: isDeviceRevoked,
   }).send(res);
 });
 
