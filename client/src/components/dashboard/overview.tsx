@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import {
   useOverviewQuery,
   useRemoveDesktopDeviceMutation,
@@ -55,13 +55,6 @@ function formatRelativeTime(value?: string | null, fallback = "Recently"): strin
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return fallback;
   return formatDistanceToNow(date, { addSuffix: true });
-}
-
-function formatDateTime(value?: string | null): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return format(date, "MMM d, h:mm a");
 }
 
 function formatPlatformLabel(platform?: string): string {
@@ -493,72 +486,46 @@ export default function Overview() {
 
       {/* 4. Desktop App Login Devices */}
       <Card>
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-base font-semibold">
-                Desktop App Devices
-              </CardTitle>
-              <Badge variant="outline" className="text-xs font-mono">
-                {devices.length} / {maxDevices} Devices
-              </Badge>
-            </div>
-            <CardDescription className="mt-1">
-              Computers signed in to the GenMeta desktop app. You can remove 1
-              desktop device every 24 hours.
-            </CardDescription>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="text-base font-semibold">
+              Desktop Devices
+            </CardTitle>
+            <Badge variant="outline" className="text-xs font-mono">
+              {devices.length} / {maxDevices}
+            </Badge>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3">
           {!deviceRemoval.canRemoveDevice &&
             deviceRemoval.nextDeviceRemovalAt && (
-              <div className="flex items-start sm:items-center gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
-                <Clock className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+              <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                <Clock className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  Daily device removal limit reached. You can remove another
-                  desktop device{" "}
-                  <span className="font-semibold">
+                  You casn remov devices after
+                  <span className="font-medium">
                     {formatRelativeTime(deviceRemoval.nextDeviceRemovalAt)}
-                  </span>{" "}
-                  ({formatDateTime(deviceRemoval.nextDeviceRemovalAt)}).
+                  </span>
+                  .
                 </span>
               </div>
             )}
 
           {devices.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-8 px-4 text-center">
-              <Laptop className="h-8 w-8 text-muted-foreground mb-2.5" />
-              <p className="text-sm font-medium text-foreground">
-                No desktop devices signed in
-              </p>
-              <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                Sign in from the GenMeta desktop app to see your connected
-                computers here.
-              </p>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="mt-4 gap-1.5 text-xs"
-              >
-                <Link href="/download">
-                  <Download className="h-3.5 w-3.5" />
-                  Download Desktop App
-                </Link>
-              </Button>
-            </div>
+            <p className="rounded-lg border border-dashed py-6 text-center text-sm text-muted-foreground">
+              No desktop devices connected.
+            </p>
           ) : (
-            <div className="divide-y divide-border rounded-lg border border-border">
+            <div className="divide-y divide-border rounded-lg border">
               {devices.map((device) => {
                 const platformLabel = formatPlatformLabel(device.platform);
-                const metaParts = [
-                  platformLabel && device.osVersion
-                    ? `${platformLabel} ${device.osVersion}`
-                    : platformLabel || device.osVersion,
-                  device.arch,
-                  device.ipAddress ? `IP ${device.ipAddress}` : "",
-                ].filter(Boolean);
+                const subtitle = [
+                  platformLabel,
+                  `Last active ${formatRelativeTime(device.lastActiveAt)}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
 
                 const isRemovingThis =
                   removeDeviceMutation.isPending &&
@@ -567,43 +534,23 @@ export default function Overview() {
                 return (
                   <div
                     key={device.deviceId}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex items-center justify-between gap-3 px-4 py-3"
                   >
-                    <div className="flex items-start gap-3">
-                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40">
-                        <Monitor className="h-4 w-4 text-foreground" />
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-foreground">
-                            {device.deviceName || "Desktop Device"}
-                          </span>
-                          {device.appVersion && (
-                            <Badge
-                              variant="secondary"
-                              className="text-[11px] font-mono"
-                            >
-                              v{device.appVersion}
-                            </Badge>
-                          )}
-                        </div>
-                        {metaParts.length > 0 && (
-                          <p className="text-xs text-muted-foreground">
-                            {metaParts.join(" · ")}
-                          </p>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                          Last active {formatRelativeTime(device.lastActiveAt)}
-                          {device.firstLoginAt
-                            ? ` · First signed in ${formatDateTime(device.firstLoginAt)}`
-                            : ""}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Monitor className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {device.deviceName || "Desktop Device"}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {subtitle}
                         </p>
                       </div>
                     </div>
 
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       disabled={
                         !deviceRemoval.canRemoveDevice ||
@@ -615,7 +562,7 @@ export default function Overview() {
                           ? "You can only remove 1 desktop device every 24 hours"
                           : "Remove desktop device"
                       }
-                      className="self-start sm:self-auto gap-1.5 text-destructive hover:text-destructive"
+                      className="shrink-0 gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
                     >
                       {isRemovingThis ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -19,7 +19,8 @@
     "migrate:status": "node src/database/migrations/migrator.js status",
     "restore:backup": "node scripts/restore-from-backup.js",
     "db:migrate-new": "node scripts/migrate-to-new-db.js",
-    "db:migrate-appusers": "node scripts/migrate-appkeys-to-appusers.js"
+    "db:migrate-appusers": "node scripts/migrate-appkeys-to-appusers.js",
+    "test:fake-device": "node scripts/create-fake-device.js"
   },
   "dependencies": {
     "axios": "^1.8.3",

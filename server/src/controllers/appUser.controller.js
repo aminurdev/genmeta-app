@@ -352,6 +352,79 @@ export const googleCallback = asyncHandler(async (req, res, next) => {
   })(req, res, next);
 });
 
+async function registerDeviceForLoginAtomically(appUserDoc, deviceMeta) {
+  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta);
+  if (!deviceResult.allowed) {
+    return { allowed: false, appUserDoc, deviceResult };
+  }
+
+  if (!deviceResult.isNew || !deviceResult.device) {
+    await appUserDoc.save();
+    return { allowed: true, appUserDoc, deviceResult };
+  }
+
+  // Atomic guard so concurrent logins from multiple devices cannot exceed maxDevices
+  const maxAllowed = Math.max(1, Number(appUserDoc.maxDevices) || 2);
+  const newDevice = deviceResult.device;
+  const updated = await AppUser.findOneAndUpdate(
+    {
+      _id: appUserDoc._id,
+      "devices.deviceId": { $ne: newDevice.deviceId },
+      ...(newDevice.fingerprint ? { "devices.fingerprint": { $ne: newDevice.fingerprint } } : {}),
+      $expr: {
+        $lt: [{ $size: { $ifNull: ["$devices", []] } }, maxAllowed],
+      },
+    },
+    {
+      $push: { devices: newDevice },
+      $addToSet: { allowedDevices: newDevice.deviceId },
+    },
+    { new: true }
+  );
+
+  if (!updated) {
+    const latestDoc = (await AppUser.findById(appUserDoc._id)) || appUserDoc;
+    const retryExisting = latestDoc.findMatchingDevice(
+      deviceMeta.deviceId,
+      deviceMeta.fingerprint
+    );
+    if (retryExisting) {
+      const retryResult = latestDoc.registerOrUpdateDevice(deviceMeta);
+      await latestDoc.save();
+      return { allowed: true, appUserDoc: latestDoc, deviceResult: retryResult };
+    }
+    return {
+      allowed: false,
+      appUserDoc: latestDoc,
+      deviceResult: {
+        allowed: false,
+        code: "DEVICE_LIMIT_REACHED",
+        devices: latestDoc.getFormattedDevices(
+          deviceMeta.deviceId || null,
+          deviceMeta.fingerprint || null
+        ),
+        maxDevices: latestDoc.maxDevices || maxAllowed,
+      },
+    };
+  }
+
+  updated.syncDevicesList();
+  return {
+    allowed: true,
+    appUserDoc: updated,
+    deviceResult: {
+      allowed: true,
+      isNew: true,
+      device: newDevice,
+      devices: updated.getFormattedDevices(
+        deviceMeta.deviceId || null,
+        deviceMeta.fingerprint || null
+      ),
+      maxDevices: updated.maxDevices || maxAllowed,
+    },
+  };
+}
+
 export const appUserLogin = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
@@ -417,9 +490,11 @@ export const appUserLogin = asyncHandler(async (req, res) => {
   }
 
   const deviceMeta = extractDeviceMeta(req);
-  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta);
+  const loginDevice = await registerDeviceForLoginAtomically(appUserDoc, deviceMeta);
+  const { deviceResult } = loginDevice;
+  const finalAppUserDoc = loginDevice.appUserDoc;
 
-  if (!deviceResult.allowed) {
+  if (!loginDevice.allowed) {
     throw new ApiError(
       403,
       `Device limit reached (${deviceResult.maxDevices}/${deviceResult.maxDevices} devices active). Please remove an existing device from your web dashboard to sign in on this computer.`,
@@ -437,8 +512,7 @@ export const appUserLogin = asyncHandler(async (req, res) => {
     );
   }
 
-  await appUserDoc.save();
-  const account = await buildAppAccountPayload(appUserDoc, user, deviceMeta);
+  const account = await buildAppAccountPayload(finalAppUserDoc, user, deviceMeta);
 
   return new ApiResponse(200, true, "Login successful", {
     user: {
@@ -448,8 +522,8 @@ export const appUserLogin = asyncHandler(async (req, res) => {
       avatar: user.avatar || null,
       role: user.role,
     },
-    appUserKey: appUserDoc.key,
-    apiKey: appUserDoc.key,
+    appUserKey: finalAppUserDoc.key,
+    apiKey: finalAppUserDoc.key,
     account,
     devices: deviceResult.devices,
     maxDevices: deviceResult.maxDevices,
@@ -472,9 +546,11 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
   }
 
   const deviceMeta = extractDeviceMeta(req);
-  const deviceResult = appUserDoc.registerOrUpdateDevice(deviceMeta);
+  const loginDevice = await registerDeviceForLoginAtomically(appUserDoc, deviceMeta);
+  const { deviceResult } = loginDevice;
+  const finalAppUserDoc = loginDevice.appUserDoc;
 
-  if (!deviceResult.allowed) {
+  if (!loginDevice.allowed) {
     throw new ApiError(
       403,
       `Device limit reached (${deviceResult.maxDevices}/${deviceResult.maxDevices} devices active). Please remove an existing device from your web dashboard to sign in on this computer.`,
@@ -492,8 +568,7 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
     );
   }
 
-  await appUserDoc.save();
-  const account = await buildAppAccountPayload(appUserDoc, user, deviceMeta);
+  const account = await buildAppAccountPayload(finalAppUserDoc, user, deviceMeta);
 
   return new ApiResponse(200, true, "Login successful", {
     user: {
@@ -503,8 +578,8 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
       avatar: user.avatar || null,
       role: user.role,
     },
-    appUserKey: appUserDoc.key,
-    apiKey: appUserDoc.key,
+    appUserKey: finalAppUserDoc.key,
+    apiKey: finalAppUserDoc.key,
     account,
     devices: deviceResult.devices,
     maxDevices: deviceResult.maxDevices,

@@ -509,7 +509,7 @@ export function extractDeviceMeta(req) {
   };
 }
 
-// Method: Ensure allowedDevices (String[]) and devices (Object[]) stay in 100% sync
+// Method: Ensure devices (source of truth) is deduplicated and allowedDevices stays synced
 appUserSchema.methods.syncDevicesList = function () {
   if (!Array.isArray(this.allowedDevices)) {
     this.allowedDevices = [];
@@ -521,35 +521,50 @@ appUserSchema.methods.syncDevicesList = function () {
   // Remove any corrupted entries without a deviceId
   this.devices = this.devices.filter((d) => d && d.deviceId);
 
-  const knownIds = new Set(this.devices.map((d) => d.deviceId));
-  for (const legacyId of this.allowedDevices) {
-    if (legacyId && typeof legacyId === "string" && !knownIds.has(legacyId)) {
-      this.devices.push({
-        deviceId: legacyId,
-        fingerprint: null,
-        deviceName: "Registered Device",
-        platform: "unknown",
-        osVersion: "",
-        arch: "",
-        cpuModel: "",
-        appVersion: "",
-        ipAddress: "",
-        firstLoginAt: this.updatedAt || this.createdAt || new Date(),
-        lastActiveAt: this.updatedAt || this.createdAt || new Date(),
-      });
-      knownIds.add(legacyId);
+  // Only backfill from legacy `allowedDevices` when `devices` is completely empty
+  // (prevents ghost "Registered Device" entries if `allowedDevices` is edited in DB)
+  if (this.devices.length === 0 && this.allowedDevices.length > 0) {
+    const maxAllowed = Math.max(1, Number(this.maxDevices) || 2);
+    const seenLegacy = new Set();
+    for (const legacyId of this.allowedDevices) {
+      if (seenLegacy.size >= maxAllowed) break;
+      if (legacyId && typeof legacyId === "string" && !seenLegacy.has(legacyId)) {
+        seenLegacy.add(legacyId);
+        this.devices.push({
+          deviceId: legacyId,
+          fingerprint: null,
+          deviceName: "Registered Device",
+          platform: "unknown",
+          osVersion: "",
+          arch: "",
+          cpuModel: "",
+          appVersion: "",
+          ipAddress: "",
+          firstLoginAt: this.updatedAt || this.createdAt || new Date(),
+          lastActiveAt: this.updatedAt || this.createdAt || new Date(),
+        });
+      }
     }
   }
 
-  // Deduplicate devices by deviceId
+  // Deduplicate devices by deviceId and hardware fingerprint (keep most recently active)
+  const sorted = [...this.devices].sort((a, b) => {
+    const tA = a.lastActiveAt ? new Date(a.lastActiveAt).getTime() : 0;
+    const tB = b.lastActiveAt ? new Date(b.lastActiveAt).getTime() : 0;
+    return tB - tA;
+  });
+
   const uniqueDevices = [];
   const seenIds = new Set();
-  for (const d of this.devices) {
-    if (!seenIds.has(d.deviceId)) {
-      seenIds.add(d.deviceId);
-      uniqueDevices.push(d);
-    }
+  const seenFingerprints = new Set();
+  for (const d of sorted) {
+    if (seenIds.has(d.deviceId)) continue;
+    if (d.fingerprint && seenFingerprints.has(d.fingerprint)) continue;
+    seenIds.add(d.deviceId);
+    if (d.fingerprint) seenFingerprints.add(d.fingerprint);
+    uniqueDevices.push(d);
   }
+
   this.devices = uniqueDevices;
   this.allowedDevices = this.devices.map((d) => d.deviceId);
 };

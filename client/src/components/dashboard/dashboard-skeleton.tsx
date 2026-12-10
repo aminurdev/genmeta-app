@@ -238,30 +238,25 @@ export function UserDashboardSkeleton() {
 
       {/* 4. Desktop App Login Devices Skeleton */}
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-base font-semibold">
-              Desktop App Devices
+              Desktop Devices
             </CardTitle>
-            <Skeleton className="h-5 w-20 rounded-md" />
+            <Skeleton className="h-5 w-12 rounded-md" />
           </div>
-          <CardDescription>
-            Computers signed in to the GenMeta desktop app. You can remove 1
-            desktop device every 24 hours.
-          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="divide-y divide-border rounded-lg border border-border">
+          <div className="divide-y divide-border rounded-lg border">
             {[1, 2].map((item) => (
               <div
                 key={item}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex items-center justify-between gap-3 px-4 py-3"
               >
-                <div className="flex items-start gap-3">
-                  <Skeleton className="h-9 w-9 rounded-lg shrink-0" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-40" />
-                    <Skeleton className="h-3 w-56" />
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-4 w-4 rounded shrink-0" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-36" />
                     <Skeleton className="h-3 w-44" />
                   </div>
                 </div>
