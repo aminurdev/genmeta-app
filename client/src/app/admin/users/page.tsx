@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { RefreshCw, UserPlus } from "lucide-react";
+import { RefreshCw, SlidersHorizontal, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -10,7 +10,7 @@ import {
   useUserStatsQuery,
 } from "@/services/queries/admin-dashboard";
 import { CreateAppUserDialog } from "@/components/admin/users/create-app-user-dialog";
-import { GlobalDeviceControls } from "@/components/admin/users/global-device-controls";
+import { GlobalDeviceControlsDialog } from "@/components/admin/users/global-device-controls";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ function formatRelativeTime(value?: string | null): string {
 
 export default function AdminUsersPage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [deviceControlsOpen, setDeviceControlsOpen] = useState(false);
   const [activeQueryParams, setActiveQueryParams] = useState("page=1&limit=10");
 
   const { data: statsRes, isPending: isLoading } = useUserStatsQuery();
@@ -113,6 +114,15 @@ export default function AdminUsersPage() {
             <span>{refreshMutation.isPending ? "Syncing..." : "Refresh"}</span>
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDeviceControlsOpen(true)}
+            className="gap-1.5"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            <span>Device Controls</span>
+          </Button>
+          <Button
             size="sm"
             onClick={() => setCreateDialogOpen(true)}
             className="gap-1.5"
@@ -129,9 +139,6 @@ export default function AdminUsersPage() {
         isSyncing={refreshMutation.isPending}
       />
 
-      {/* Global Login Device Policy & Reset Controls */}
-      <GlobalDeviceControls />
-
       {/* User Directory */}
       <AppUserList
         onOpenCreateDialog={() => setCreateDialogOpen(true)}
@@ -142,6 +149,12 @@ export default function AdminUsersPage() {
       <CreateAppUserDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
+      />
+
+      {/* Global Login Device Controls Dialog */}
+      <GlobalDeviceControlsDialog
+        open={deviceControlsOpen}
+        onOpenChange={setDeviceControlsOpen}
       />
     </div>
   );

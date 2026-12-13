@@ -31,16 +31,22 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+
+interface GlobalDeviceControlsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
 
 function formatRelativeTime(value?: string | null): string | null {
   if (!value) return null;
@@ -49,7 +55,7 @@ function formatRelativeTime(value?: string | null): string | null {
   return formatDistanceToNow(parsed, { addSuffix: true });
 }
 
-export function GlobalDeviceControls() {
+function GlobalDeviceControlsContent({ onClose }: { onClose: () => void }) {
   const {
     data: settingsRes,
     isPending: isLoading,
@@ -138,18 +144,10 @@ export function GlobalDeviceControls() {
 
   if (isLoading && !settings) {
     return (
-      <Card>
-        <CardHeader className="pb-3">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-3.5 w-72" />
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Skeleton className="h-24 w-full rounded-lg" />
-            <Skeleton className="h-24 w-full rounded-lg" />
-          </div>
-        </CardContent>
-      </Card>
+      <div className="space-y-4 py-2">
+        <Skeleton className="h-28 w-full rounded-lg" />
+        <Skeleton className="h-28 w-full rounded-lg" />
+      </div>
     );
   }
 
@@ -182,137 +180,140 @@ export function GlobalDeviceControls() {
 
   return (
     <>
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-primary" />
-                Global Login Device Controls
-              </CardTitle>
-              <CardDescription>
-                Configure the desktop device limit (1 or 2) across all users or
-                reset every user&apos;s active login devices.
-              </CardDescription>
-            </div>
-            <Badge variant="outline" className="font-mono text-xs gap-1.5">
-              <Laptop className="h-3.5 w-3.5 text-primary" />
-              Default: {currentDefaultLimit} Device
-              {currentDefaultLimit === 1 ? "" : "s"}
-            </Badge>
-          </div>
-        </CardHeader>
+      <div className="space-y-4 py-1">
+        {/* Current Default Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs">
+          <span className="text-muted-foreground">
+            Active Default for New Accounts
+          </span>
+          <Badge variant="outline" className="font-mono text-xs gap-1.5">
+            <Laptop className="h-3.5 w-3.5 text-primary" />
+            {currentDefaultLimit} Device{currentDefaultLimit === 1 ? "" : "s"}
+          </Badge>
+        </div>
 
-        <CardContent>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Block 1: Global Device Limit (1 or 2) */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border bg-muted/20 p-4">
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-medium">All Users Device Limit</p>
-                  <Badge variant="secondary" className="text-[11px] font-mono">
-                    {usersWithLimitOne} on 1 · {usersWithLimitTwo} on 2
-                    {usersWithOtherLimit > 0
-                      ? ` · ${usersWithOtherLimit} custom`
-                      : ""}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Applies to all {totalAppUsers.toLocaleString()} app users and
-                  sets the default for new accounts.
+        {/* Section 1: Global Device Limit (1 or 2) */}
+        <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-medium">All Users Device Limit</p>
+                <Badge variant="secondary" className="text-[11px] font-mono">
+                  {usersWithLimitOne.toLocaleString()} on 1 ·{" "}
+                  {usersWithLimitTwo.toLocaleString()} on 2
+                  {usersWithOtherLimit > 0
+                    ? ` · ${usersWithOtherLimit.toLocaleString()} custom`
+                    : ""}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Applies to all {totalAppUsers.toLocaleString()} app users and
+                sets the default for new accounts.
+              </p>
+              {lastLimitUpdateRelative && (
+                <p className="text-[11px] text-muted-foreground">
+                  Last updated {lastLimitUpdateRelative}
                 </p>
-                {lastLimitUpdateRelative && (
-                  <p className="text-[11px] text-muted-foreground">
-                    Last updated {lastLimitUpdateRelative}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5 rounded-lg border bg-background p-1 shrink-0 self-start sm:self-center">
-                {([1, 2] as const).map((limitOption) => {
-                  const isCurrentDefault = currentDefaultLimit === limitOption;
-                  const allMatchOption =
-                    limitOption === 1
-                      ? usersWithLimitTwo === 0 && usersWithOtherLimit === 0
-                      : usersWithLimitOne === 0 && usersWithOtherLimit === 0;
-                  const isUniformActive = isCurrentDefault && allMatchOption;
-
-                  return (
-                    <Button
-                      key={limitOption}
-                      type="button"
-                      size="sm"
-                      variant={isCurrentDefault ? "default" : "ghost"}
-                      disabled={isBusy}
-                      onClick={() => handleOpenLimitDialog(limitOption)}
-                      className={cn(
-                        "h-8 px-3 text-xs gap-1.5",
-                        !isCurrentDefault &&
-                          "text-muted-foreground hover:text-foreground"
-                      )}
-                      title={
-                        isUniformActive
-                          ? `All users already have a ${limitOption}-device limit`
-                          : `Set all users to ${limitOption} device${limitOption === 1 ? "" : "s"}`
-                      }
-                    >
-                      {isUniformActive && <Check className="h-3.5 w-3.5" />}
-                      {limitOption} Device{limitOption === 1 ? "" : "s"}
-                    </Button>
-                  );
-                })}
-              </div>
+              )}
             </div>
 
-            {/* Block 2: Reset All Users Login Devices */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-destructive/20 bg-destructive/5 p-4">
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-medium">
-                    Reset All Users&apos; Login Devices
-                  </p>
-                  <Badge
-                    variant="outline"
-                    className="text-[11px] font-mono border-destructive/30 text-destructive bg-background/80"
+            <div className="flex items-center gap-1.5 rounded-lg border bg-background p-1 shrink-0 self-start">
+              {([1, 2] as const).map((limitOption) => {
+                const isCurrentDefault = currentDefaultLimit === limitOption;
+                const allMatchOption =
+                  limitOption === 1
+                    ? usersWithLimitTwo === 0 && usersWithOtherLimit === 0
+                    : usersWithLimitOne === 0 && usersWithOtherLimit === 0;
+                const isUniformActive = isCurrentDefault && allMatchOption;
+
+                return (
+                  <Button
+                    key={limitOption}
+                    type="button"
+                    size="sm"
+                    variant={isCurrentDefault ? "default" : "ghost"}
+                    disabled={isBusy}
+                    onClick={() => handleOpenLimitDialog(limitOption)}
+                    className={cn(
+                      "h-8 px-3 text-xs gap-1.5",
+                      !isCurrentDefault &&
+                        "text-muted-foreground hover:text-foreground"
+                    )}
+                    title={
+                      isUniformActive
+                        ? `All users already have a ${limitOption}-device limit`
+                        : `Set all users to ${limitOption} device${limitOption === 1 ? "" : "s"}`
+                    }
                   >
-                    {totalBoundDevices.toLocaleString()} bound across{" "}
-                    {usersWithDevices.toLocaleString()} user
-                    {usersWithDevices === 1 ? "" : "s"}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Unlinks every bound desktop computer and forces all users to
-                  sign in again.
-                </p>
-                {lastResetRelative && (
-                  <p className="text-[11px] text-muted-foreground">
-                    Last global reset {lastResetRelative}
-                  </p>
-                )}
-              </div>
-
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={isBusy}
-                onClick={() => {
-                  setClearCooldown(true);
-                  setResetDialogOpen(true);
-                }}
-                className="gap-1.5 shrink-0 self-start sm:self-center"
-              >
-                {resetAllMutation.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RotateCcw className="h-3.5 w-3.5" />
-                )}
-                Reset All Devices
-              </Button>
+                    {isUniformActive && <Check className="h-3.5 w-3.5" />}
+                    {limitOption} Device{limitOption === 1 ? "" : "s"}
+                  </Button>
+                );
+              })}
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+
+        {/* Section 2: Reset All Users Login Devices */}
+        <div className="space-y-3 rounded-lg border border-destructive/25 bg-destructive/5 p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-medium">
+                  Reset All Users&apos; Login Devices
+                </p>
+                <Badge
+                  variant="outline"
+                  className="text-[11px] font-mono border-destructive/30 text-destructive bg-background/80"
+                >
+                  {totalBoundDevices.toLocaleString()} bound across{" "}
+                  {usersWithDevices.toLocaleString()} user
+                  {usersWithDevices === 1 ? "" : "s"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Unlinks every bound desktop computer and forces all users to
+                sign in again.
+              </p>
+              {lastResetRelative && (
+                <p className="text-[11px] text-muted-foreground">
+                  Last global reset {lastResetRelative}
+                </p>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => {
+                setClearCooldown(true);
+                setResetDialogOpen(true);
+              }}
+              className="gap-1.5 shrink-0 self-start sm:self-center"
+            >
+              {resetAllMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5" />
+              )}
+              Reset All Devices
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <DialogFooter className="pt-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onClose}
+          disabled={isBusy}
+        >
+          Close
+        </Button>
+      </DialogFooter>
 
       {/* Confirmation Dialog: Set All Users Device Limit */}
       <AlertDialog
@@ -469,5 +470,30 @@ export function GlobalDeviceControls() {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+export function GlobalDeviceControlsDialog({
+  open,
+  onOpenChange,
+}: GlobalDeviceControlsDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SlidersHorizontal className="h-5 w-5 text-primary" />
+            Global Login Device Controls
+          </DialogTitle>
+          <DialogDescription>
+            Configure the desktop device limit (1 or 2) across all users or
+            reset every user&apos;s active login devices.
+          </DialogDescription>
+        </DialogHeader>
+        {open && (
+          <GlobalDeviceControlsContent onClose={() => onOpenChange(false)} />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
