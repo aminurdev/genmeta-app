@@ -15,6 +15,7 @@ export const QUERY_KEYS = {
 
   adminOverview: ["admin", "overview"],
   usersStats: ["users", "stats"],
+  deviceSettings: ["admin", "users", "deviceSettings"],
   allUsers: (queryParams: string) => ["users", "all", queryParams],
   appUserDetails: (userId: string) => ["admin", "users", "details", userId],
   paymentsHistory: (params: GetPaymentsHistoryParams) => [

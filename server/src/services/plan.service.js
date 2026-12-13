@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { User } from "../models/user.model.js";
 import { AppUser } from "../models/appUser.model.js";
+import { SystemSettings } from "../models/systemSettings.model.js";
 import { AppPricing } from "../models/appPricing.model.js";
 import { Referral } from "../models/referral.model.js";
 import { ReferralEarning } from "../models/referralEarning.model.js";
@@ -69,6 +70,7 @@ class PlanService {
         // Create new AppUser
         const key = generateAppUserKey();
         const today = now.toISOString().split("T")[0];
+        const defaultMaxDevices = await SystemSettings.getDefaultMaxDevices();
 
         appUser = new AppUser({
           userId: user._id,
@@ -86,6 +88,7 @@ class PlanService {
               : planType === PLAN_TYPES.SUBSCRIPTION
                 ? Infinity
                 : 5,
+          maxDevices: defaultMaxDevices,
           isActive: true,
           status: "active",
           lastCreditRefresh: today,

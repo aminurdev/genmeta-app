@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { AppUser } from "../models/appUser.model.js";
+import { SystemSettings } from "../models/systemSettings.model.js";
 import { AppPayment } from "../models/appPayment.model.js";
 import { ApiUsageLog } from "../models/apiUsageLog.model.js";
 import { AppPricing } from "../models/appPricing.model.js";
@@ -62,7 +63,7 @@ export const getOverview = asyncHandler(async (req, res) => {
     return toUtcMonthKey(d);
   });
 
-  const [appUser, user, paymentStats, dailyUsageLogs, monthlyUsageLogs] = await Promise.all([
+  const [appUser, user, paymentStats, dailyUsageLogs, monthlyUsageLogs, defaultMaxDevices] = await Promise.all([
     AppUser.findOne({ userId }),
     User.findById(userId).select("name email isVerified loginProvider avatar role createdAt"),
     AppPayment.aggregate([
@@ -119,6 +120,7 @@ export const getOverview = asyncHandler(async (req, res) => {
         },
       },
     ]),
+    SystemSettings.getDefaultMaxDevices(),
   ]);
 
   if (!user) {
@@ -247,7 +249,7 @@ export const getOverview = asyncHandler(async (req, res) => {
       isSuspended: appUser?.status === "suspended",
       isManuallyDisabled: appUser ? !appUser.isActive : false,
       devices: formattedDevices,
-      maxDevices: appUser?.maxDevices || 2,
+      maxDevices: appUser?.maxDevices || defaultMaxDevices,
       deviceRemoval,
     },
   }).send(res);

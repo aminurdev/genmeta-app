@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import {
   useCreateAppUserMutation,
+  useGlobalDeviceSettingsQuery,
   usePricingPlansQuery,
 } from "@/services/queries/admin-dashboard";
 import type { PricingPlan } from "@/services/admin-dashboard";
@@ -93,9 +94,15 @@ function CreateAppUserForm({
   const [customPlanType, setCustomPlanType] = useState<"credit" | "subscription">(
     "subscription"
   );
+  const { data: deviceSettingsRes } = useGlobalDeviceSettingsQuery();
+  const defaultMaxDevices =
+    deviceSettingsRes?.success && deviceSettingsRes.data?.defaultMaxDevices === 1
+      ? 1
+      : 2;
+
   const [expiryDays, setExpiryDays] = useState("30");
   const [initialCredit, setInitialCredit] = useState("100");
-  const [maxDevices, setMaxDevices] = useState("2");
+  const [maxDevices, setMaxDevices] = useState(String(defaultMaxDevices));
 
   const [recordPayment, setRecordPayment] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("0");

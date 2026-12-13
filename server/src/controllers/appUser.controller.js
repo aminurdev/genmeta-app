@@ -12,6 +12,7 @@ import {
   createEphemeralUnlockPayload,
 } from "../utils/encrypt.js";
 import { AppUser, extractDeviceMeta } from "../models/appUser.model.js";
+import { SystemSettings } from "../models/systemSettings.model.js";
 import { ApiUsageLog } from "../models/apiUsageLog.model.js";
 import { Referral } from "../models/referral.model.js";
 import { Session } from "../models/session.model.js";
@@ -89,12 +90,14 @@ export const findOrCreateAppUser = async (user) => {
 
   if (!appUser) {
     const today = new Date().toISOString().split("T")[0];
+    const defaultMaxDevices = await SystemSettings.getDefaultMaxDevices();
     appUser = await AppUser.create({
       userId: user._id,
       username: user.email.toLowerCase().trim(),
       key: generateAppUserKey(),
       plan: { type: PLAN_TYPES.FREE },
       credit: 5,
+      maxDevices: defaultMaxDevices,
       isActive: true,
       status: user.isDisabled ? "suspended" : "active",
       lastCreditRefresh: today,
@@ -700,7 +703,7 @@ export const createAppUser = asyncHandler(async (req, res) => {
     expiryDays,
     initialCredit,
     credit: explicitCredit,
-    maxDevices = 2,
+    maxDevices,
     recordPayment = false,
     paymentAmount,
     paymentNote,
@@ -810,6 +813,12 @@ export const createAppUser = asyncHandler(async (req, res) => {
     expiresAt = computeFutureExpiry(days > 0 ? days : 30, now);
   }
 
+  const defaultMaxDevices = await SystemSettings.getDefaultMaxDevices();
+  const resolvedMaxDevices =
+    maxDevices !== undefined && maxDevices !== null && maxDevices !== ""
+      ? Math.min(20, Math.max(1, parseInt(maxDevices, 10) || defaultMaxDevices))
+      : defaultMaxDevices;
+
   const newAppUser = new AppUser({
     userId: user._id,
     username: normalizedEmail,
@@ -817,7 +826,7 @@ export const createAppUser = asyncHandler(async (req, res) => {
     plan: planObject,
     expiresAt,
     credit: resolvedCredit,
-    maxDevices: Math.min(20, Math.max(1, parseInt(maxDevices, 10) || 2)),
+    maxDevices: resolvedMaxDevices,
     isActive: true,
     status: "active",
     lastCreditRefresh: today,
@@ -1196,6 +1205,268 @@ export const resetDevice = asyncHandler(async (req, res) => {
     {
       devices: appDoc.getFormattedDevices(),
       allowedDevices: appDoc.allowedDevices,
+    }
+  ).send(res);
+});
+
+/**
+ * Helper: Trim an AppUser's synchronized device list to maxDevices (keeping most recently active)
+ */
+export function trimDevicesToLimit(devices = [], maxDevices = 2) {
+  const limit = Math.max(1, Number(maxDevices) || 2);
+  const validDevices = (Array.isArray(devices) ? devices : [])
+    .filter((d) => d && d.deviceId)
+    .map((d) => (typeof d.toObject === "function" ? d.toObject() : d));
+
+  const sorted = [...validDevices].sort((a, b) => {
+    const tA = a.lastActiveAt ? new Date(a.lastActiveAt).getTime() : 0;
+    const tB = b.lastActiveAt ? new Date(b.lastActiveAt).getTime() : 0;
+    return tB - tA;
+  });
+
+  const kept = sorted.slice(0, limit);
+  const removedCount = Math.max(0, sorted.length - kept.length);
+
+  return {
+    devices: kept,
+    allowedDevices: kept.map((d) => d.deviceId),
+    removedCount,
+  };
+}
+
+/**
+ * GET global device policy settings and fleet-wide device binding stats (Admin)
+ */
+export const getGlobalDeviceSettings = asyncHandler(async (_req, res) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
+  const [settings, aggRows] = await Promise.all([
+    SystemSettings.getGlobalSettings({ forceRefresh: true }),
+    AppUser.aggregate([
+      {
+        $project: {
+          effectiveMaxDevices: { $ifNull: ["$maxDevices", 2] },
+          deviceCount: {
+            $max: [
+              { $cond: [{ $isArray: "$devices" }, { $size: "$devices" }, 0] },
+              {
+                $cond: [
+                  { $isArray: "$allowedDevices" },
+                  { $size: "$allowedDevices" },
+                  0,
+                ],
+              },
+            ],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalAppUsers: { $sum: 1 },
+          usersWithDevices: {
+            $sum: { $cond: [{ $gt: ["$deviceCount", 0] }, 1, 0] },
+          },
+          totalBoundDevices: { $sum: "$deviceCount" },
+          usersWithLimitOne: {
+            $sum: { $cond: [{ $eq: ["$effectiveMaxDevices", 1] }, 1, 0] },
+          },
+          usersWithLimitTwo: {
+            $sum: { $cond: [{ $eq: ["$effectiveMaxDevices", 2] }, 1, 0] },
+          },
+          usersWithOtherLimit: {
+            $sum: {
+              $cond: [
+                { $not: [{ $in: ["$effectiveMaxDevices", [1, 2]] }] },
+                1,
+                0,
+              ],
+            },
+          },
+          usersExceedingOneDevice: {
+            $sum: { $cond: [{ $gt: ["$deviceCount", 1] }, 1, 0] },
+          },
+        },
+      },
+    ]),
+  ]);
+
+  const stats = aggRows[0] || {
+    totalAppUsers: 0,
+    usersWithDevices: 0,
+    totalBoundDevices: 0,
+    usersWithLimitOne: 0,
+    usersWithLimitTwo: 0,
+    usersWithOtherLimit: 0,
+    usersExceedingOneDevice: 0,
+  };
+
+  return new ApiResponse(200, true, "Global device settings retrieved successfully.", {
+    defaultMaxDevices: settings.defaultMaxDevices,
+    lastGlobalDeviceResetAt: settings.lastGlobalDeviceResetAt || null,
+    lastDeviceLimitUpdatedAt: settings.lastDeviceLimitUpdatedAt || null,
+    stats: {
+      totalAppUsers: stats.totalAppUsers || 0,
+      usersWithDevices: stats.usersWithDevices || 0,
+      totalBoundDevices: stats.totalBoundDevices || 0,
+      usersWithLimitOne: stats.usersWithLimitOne || 0,
+      usersWithLimitTwo: stats.usersWithLimitTwo || 0,
+      usersWithOtherLimit: stats.usersWithOtherLimit || 0,
+      usersExceedingOneDevice: stats.usersExceedingOneDevice || 0,
+    },
+  }).send(res);
+});
+
+/**
+ * RESET login devices for ALL App Users (Admin)
+ */
+export const resetAllUsersDevices = asyncHandler(async (req, res) => {
+  const { clearCooldown = true } = req.body || {};
+
+  const preResetAgg = await AppUser.aggregate([
+    {
+      $project: {
+        deviceCount: {
+          $max: [
+            { $cond: [{ $isArray: "$devices" }, { $size: "$devices" }, 0] },
+            {
+              $cond: [
+                { $isArray: "$allowedDevices" },
+                { $size: "$allowedDevices" },
+                0,
+              ],
+            },
+          ],
+        },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalAppUsers: { $sum: 1 },
+        affectedUsersCount: {
+          $sum: { $cond: [{ $gt: ["$deviceCount", 0] }, 1, 0] },
+        },
+        clearedDevicesCount: { $sum: "$deviceCount" },
+      },
+    },
+  ]);
+
+  const preStats = preResetAgg[0] || {
+    totalAppUsers: 0,
+    affectedUsersCount: 0,
+    clearedDevicesCount: 0,
+  };
+
+  const updateFields = {
+    devices: [],
+    allowedDevices: [],
+  };
+  if (clearCooldown) {
+    updateFields.lastDeviceRemovalAt = null;
+  }
+
+  await AppUser.updateMany({}, { $set: updateFields });
+  const updatedSettings = await SystemSettings.recordGlobalDeviceReset(req.user?._id);
+
+  return new ApiResponse(
+    200,
+    true,
+    preStats.clearedDevicesCount > 0
+      ? `Reset ${preStats.clearedDevicesCount} login device${preStats.clearedDevicesCount === 1 ? "" : "s"} across ${preStats.affectedUsersCount} user${preStats.affectedUsersCount === 1 ? "" : "s"}.`
+      : "All users' login devices have been reset.",
+    {
+      totalAppUsers: preStats.totalAppUsers || 0,
+      affectedUsersCount: preStats.affectedUsersCount || 0,
+      clearedDevicesCount: preStats.clearedDevicesCount || 0,
+      clearCooldown: Boolean(clearCooldown),
+      resetAt: (updatedSettings?.lastGlobalDeviceResetAt || new Date()).toISOString(),
+    }
+  ).send(res);
+});
+
+/**
+ * SET device limit (1 or 2) for ALL App Users and update the global default (Admin)
+ */
+export const updateAllUsersDeviceLimit = asyncHandler(async (req, res) => {
+  const maxDevices = Number(req.body?.maxDevices);
+  const trimExcessDevices = req.body?.trimExcessDevices !== false;
+
+  if (maxDevices !== 1 && maxDevices !== 2) {
+    throw new ApiError(400, "Device limit must be either 1 or 2.");
+  }
+
+  const updatedSettings = await SystemSettings.setDefaultMaxDevices(
+    maxDevices,
+    req.user?._id
+  );
+
+  const updateResult = await AppUser.updateMany({}, { $set: { maxDevices } });
+
+  let trimmedUsersCount = 0;
+  let removedDevicesCount = 0;
+
+  if (trimExcessDevices) {
+    const excessDocs = await AppUser.find({
+      $or: [
+        { [`devices.${maxDevices}`]: { $exists: true } },
+        { [`allowedDevices.${maxDevices}`]: { $exists: true } },
+      ],
+    });
+
+    const bulkOps = [];
+    for (const appDoc of excessDocs) {
+      appDoc.syncDevicesList();
+      if (appDoc.devices.length > maxDevices) {
+        const { devices, allowedDevices, removedCount } = trimDevicesToLimit(
+          appDoc.devices,
+          maxDevices
+        );
+        if (removedCount > 0) {
+          trimmedUsersCount += 1;
+          removedDevicesCount += removedCount;
+          bulkOps.push({
+            updateOne: {
+              filter: { _id: appDoc._id },
+              update: {
+                $set: {
+                  devices,
+                  allowedDevices,
+                },
+              },
+            },
+          });
+        }
+      }
+    }
+
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < bulkOps.length; i += CHUNK_SIZE) {
+      await AppUser.bulkWrite(bulkOps.slice(i, i + CHUNK_SIZE), {
+        ordered: false,
+      });
+    }
+  }
+
+  const matchedUsersCount = updateResult.matchedCount ?? updateResult.n ?? 0;
+  const modifiedUsersCount = updateResult.modifiedCount ?? updateResult.nModified ?? 0;
+
+  const trimmedNote =
+    trimmedUsersCount > 0
+      ? ` Trimmed ${removedDevicesCount} excess device${removedDevicesCount === 1 ? "" : "s"} across ${trimmedUsersCount} user${trimmedUsersCount === 1 ? "" : "s"}.`
+      : "";
+
+  return new ApiResponse(
+    200,
+    true,
+    `Device limit updated to ${maxDevices} device${maxDevices === 1 ? "" : "s"} for all ${matchedUsersCount} user${matchedUsersCount === 1 ? "" : "s"}.${trimmedNote}`,
+    {
+      maxDevices,
+      matchedUsersCount,
+      modifiedUsersCount,
+      trimmedUsersCount,
+      removedDevicesCount,
+      updatedAt: (updatedSettings?.lastDeviceLimitUpdatedAt || new Date()).toISOString(),
     }
   ).send(res);
 });

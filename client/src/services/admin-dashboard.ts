@@ -4,9 +4,14 @@ import {
   AllUsersResponse,
   AdminDashboardStats,
   AdminDesktopDevice,
+  AdminDeviceSettingsResponse,
   AdminUserDetailsResponse,
   CreateAppUserPayload,
   CreateAppUserResponse,
+  ResetAllUsersDevicesPayload,
+  ResetAllUsersDevicesResponse,
+  UpdateAllUsersDeviceLimitPayload,
+  UpdateAllUsersDeviceLimitResponse,
   UpdateAppUserPayload,
   UpdateAppUserResponse,
   UsersStatisticsData,
@@ -131,6 +136,56 @@ export const resetDeviceId = async (
     const result = await api.put(`/app/appuser/reset-device`, {
       userId,
       ...(deviceId ? { deviceId } : {}),
+    });
+    return result.data;
+  } catch (error) {
+    const err = error as AxiosApiError;
+    if (err.response?.data) {
+      return err.response.data;
+    }
+    throw error;
+  }
+};
+
+export const getGlobalDeviceSettings = async (): Promise<
+  ApiResponse<AdminDeviceSettingsResponse> | ApiErrorResponse
+> => {
+  try {
+    const result = await api.get("/app/appuser/device-settings");
+    return result.data;
+  } catch (error) {
+    const err = error as AxiosApiError;
+    if (err.response?.data) {
+      return err.response.data;
+    }
+    throw error;
+  }
+};
+
+export const resetAllUsersDevices = async (
+  payload: ResetAllUsersDevicesPayload = {},
+): Promise<ApiResponse<ResetAllUsersDevicesResponse> | ApiErrorResponse> => {
+  try {
+    const result = await api.put("/app/appuser/reset-all-devices", {
+      clearCooldown: payload.clearCooldown ?? true,
+    });
+    return result.data;
+  } catch (error) {
+    const err = error as AxiosApiError;
+    if (err.response?.data) {
+      return err.response.data;
+    }
+    throw error;
+  }
+};
+
+export const updateAllUsersDeviceLimit = async (
+  payload: UpdateAllUsersDeviceLimitPayload,
+): Promise<ApiResponse<UpdateAllUsersDeviceLimitResponse> | ApiErrorResponse> => {
+  try {
+    const result = await api.put("/app/appuser/device-limit", {
+      maxDevices: payload.maxDevices,
+      trimExcessDevices: payload.trimExcessDevices ?? true,
     });
     return result.data;
   } catch (error) {

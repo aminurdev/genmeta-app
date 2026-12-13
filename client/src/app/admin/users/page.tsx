@@ -10,6 +10,7 @@ import {
   useUserStatsQuery,
 } from "@/services/queries/admin-dashboard";
 import { CreateAppUserDialog } from "@/components/admin/users/create-app-user-dialog";
+import { GlobalDeviceControls } from "@/components/admin/users/global-device-controls";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -127,6 +128,9 @@ export default function AdminUsersPage() {
         onSyncPlans={handleRefreshAll}
         isSyncing={refreshMutation.isPending}
       />
+
+      {/* Global Login Device Policy & Reset Controls */}
+      <GlobalDeviceControls />
 
       {/* User Directory */}
       <AppUserList

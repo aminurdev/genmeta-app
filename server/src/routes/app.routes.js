@@ -9,6 +9,9 @@ import {
   removeAppDevice,
   updateAppUserStatus,
   resetDevice,
+  getGlobalDeviceSettings,
+  resetAllUsersDevices,
+  updateAllUsersDeviceLimit,
   getUserDetailsByAppUser,
   addCredits,
   processAppUsage,
@@ -21,6 +24,8 @@ import {
   addCreditsSchema,
   updateAppUserStatusSchema,
   resetDeviceSchema,
+  resetAllUsersDevicesSchema,
+  updateAllUsersDeviceLimitSchema,
 } from "../validations/index.js";
 
 const router = express.Router();
@@ -32,6 +37,19 @@ router.post("/appuser/create", authenticateAndVerifyAdmin, validate(createAppUse
 router.put("/appuser/update", authenticateAndVerifyAdmin, validate(updateAppUserSchema), updateAppUser);
 router.delete("/appuser/delete/:identifier", authenticateAndVerifyAdmin, deleteAppUser);
 router.put("/appuser/reset-device", authenticateAndVerifyAdmin, validate(resetDeviceSchema), resetDevice);
+router.get("/appuser/device-settings", authenticateAndVerifyAdmin, getGlobalDeviceSettings);
+router.put(
+  "/appuser/reset-all-devices",
+  authenticateAndVerifyAdmin,
+  validate(resetAllUsersDevicesSchema),
+  resetAllUsersDevices
+);
+router.put(
+  "/appuser/device-limit",
+  authenticateAndVerifyAdmin,
+  validate(updateAllUsersDeviceLimitSchema),
+  updateAllUsersDeviceLimit
+);
 router.put("/appuser/update-status", authenticateAndVerifyAdmin, validate(updateAppUserStatusSchema), updateAppUserStatus);
 router.put("/appuser/add-credits", authenticateAndVerifyAdmin, validate(addCreditsSchema), addCredits);
 router.get("/appuser/user/details/:userId", authenticateAndVerifyAdmin, getUserDetailsByAppUser);
@@ -50,6 +68,19 @@ router.post("/create", authenticateAndVerifyAdmin, validate(createAppUserSchema)
 router.put("/update", authenticateAndVerifyAdmin, validate(updateAppUserSchema), updateAppUser);
 router.delete("/delete/:identifier", authenticateAndVerifyAdmin, deleteAppUser);
 router.put("/reset-device", authenticateAndVerifyAdmin, validate(resetDeviceSchema), resetDevice);
+router.get("/device-settings", authenticateAndVerifyAdmin, getGlobalDeviceSettings);
+router.put(
+  "/reset-all-devices",
+  authenticateAndVerifyAdmin,
+  validate(resetAllUsersDevicesSchema),
+  resetAllUsersDevices
+);
+router.put(
+  "/device-limit",
+  authenticateAndVerifyAdmin,
+  validate(updateAllUsersDeviceLimitSchema),
+  updateAllUsersDeviceLimit
+);
 router.put("/update-status", authenticateAndVerifyAdmin, validate(updateAppUserStatusSchema), updateAppUserStatus);
 router.put("/add-credits", authenticateAndVerifyAdmin, validate(addCreditsSchema), addCredits);
 router.get("/user/details/:userId", authenticateAndVerifyAdmin, getUserDetailsByAppUser);

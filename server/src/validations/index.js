@@ -113,7 +113,7 @@ export const createAppUserSchema = z
     expiryDays: z.coerce.number().min(0).max(3650).optional(),
     initialCredit: z.coerce.number().min(0).optional(),
     credit: z.coerce.number().min(0).optional(),
-    maxDevices: z.coerce.number().int().min(1).max(20).optional().default(2),
+    maxDevices: z.coerce.number().int().min(1).max(20).optional(),
     recordPayment: z.boolean().optional().default(false),
     paymentAmount: z.coerce.number().min(0).optional(),
     paymentNote: z.string().trim().max(500).optional(),
@@ -221,6 +221,20 @@ export const resetDeviceSchema = z
       path: ["userId"],
     }
   );
+
+export const resetAllUsersDevicesSchema = z.object({
+  clearCooldown: z.boolean().optional().default(true),
+});
+
+export const updateAllUsersDeviceLimitSchema = z.object({
+  maxDevices: z.coerce
+    .number()
+    .int("Device limit must be a whole number")
+    .refine((val) => val === 1 || val === 2, {
+      message: "Device limit must be either 1 or 2",
+    }),
+  trimExcessDevices: z.boolean().optional().default(true),
+});
 
 // === PRICING SCHEMAS ===
 export const createPricingPlanSchema = z.object({

@@ -176,6 +176,51 @@ export interface AdminDeviceRemovalStatus {
   remainingMs: number;
 }
 
+export type GlobalDeviceLimit = 1 | 2;
+
+export interface AdminDeviceSettingsStats {
+  totalAppUsers: number;
+  usersWithDevices: number;
+  totalBoundDevices: number;
+  usersWithLimitOne: number;
+  usersWithLimitTwo: number;
+  usersWithOtherLimit: number;
+  usersExceedingOneDevice: number;
+}
+
+export interface AdminDeviceSettingsResponse {
+  defaultMaxDevices: GlobalDeviceLimit;
+  lastGlobalDeviceResetAt: string | null;
+  lastDeviceLimitUpdatedAt: string | null;
+  stats: AdminDeviceSettingsStats;
+}
+
+export interface ResetAllUsersDevicesPayload {
+  clearCooldown?: boolean;
+}
+
+export interface ResetAllUsersDevicesResponse {
+  totalAppUsers: number;
+  affectedUsersCount: number;
+  clearedDevicesCount: number;
+  clearCooldown: boolean;
+  resetAt: string;
+}
+
+export interface UpdateAllUsersDeviceLimitPayload {
+  maxDevices: GlobalDeviceLimit;
+  trimExcessDevices?: boolean;
+}
+
+export interface UpdateAllUsersDeviceLimitResponse {
+  maxDevices: GlobalDeviceLimit;
+  matchedUsersCount: number;
+  modifiedUsersCount: number;
+  trimmedUsersCount: number;
+  removedDevicesCount: number;
+  updatedAt: string;
+}
+
 export interface AppUsers {
   _id: string;
   userId: string;

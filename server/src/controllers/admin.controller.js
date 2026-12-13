@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import config from "../config/index.js";
 import { AppUser } from "../models/appUser.model.js";
+import { SystemSettings } from "../models/systemSettings.model.js";
 import { AppPayment } from "../models/appPayment.model.js";
 import { AppPricing } from "../models/appPricing.model.js";
 import { ApiUsageLog } from "../models/apiUsageLog.model.js";
@@ -1154,7 +1155,10 @@ export const getAllUsers = asyncHandler(async (req, res) => {
   ]);
 
   const userIds = users.map((u) => u._id);
-  const appUsers = await AppUser.find({ userId: { $in: userIds } }).lean();
+  const [appUsers, defaultMaxDevices] = await Promise.all([
+    AppUser.find({ userId: { $in: userIds } }).lean(),
+    SystemSettings.getDefaultMaxDevices(),
+  ]);
   const appUserMap = new Map(appUsers.map((k) => [k.userId.toString(), k]));
 
   // Batch resolve plan names from AppPricing where plan.name is missing
@@ -1231,7 +1235,7 @@ export const getAllUsers = asyncHandler(async (req, res) => {
       allowedDevices: allowedDevicesArr,
       devices: devicesArr,
       devicesCount,
-      maxDevices: appUserDoc?.maxDevices || 2,
+      maxDevices: appUserDoc?.maxDevices || defaultMaxDevices,
       totalProcess: appUserDoc?.totalProcess || 0,
       totalFailedProcess: appUserDoc?.totalFailedProcess || 0,
       expiresAt: appUserDoc?.expiresAt || null,

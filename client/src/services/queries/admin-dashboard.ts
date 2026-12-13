@@ -28,6 +28,9 @@ import {
   updateUser,
   deleteAppUser,
   resetDeviceId,
+  getGlobalDeviceSettings,
+  resetAllUsersDevices,
+  updateAllUsersDeviceLimit,
   updateUserStats,
   addCredits,
   createPricingPlan,
@@ -54,6 +57,8 @@ import type {
   GetPaymentsHistoryParams,
   GetPricingPlansParams,
   GetPromoCodesParams,
+  ResetAllUsersDevicesPayload,
+  UpdateAllUsersDeviceLimitPayload,
   UpdateAppUserPayload,
   UpdateProcessErrorStatusPayload,
   UpdateWithdrawalPayload,
@@ -140,6 +145,7 @@ export function useRefreshUsersManagementMutation() {
         queryClient.setQueryData(QUERY_KEYS.allUsers(queryParams), usersRes);
       }
       queryClient.invalidateQueries({ queryKey: ["users", "all"] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
     },
   });
@@ -168,6 +174,7 @@ export function useCreateAppUserMutation() {
     onSuccess: (res) => {
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ["users"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
       }
     },
@@ -183,6 +190,7 @@ export function useUpdateAppUserMutation() {
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ["users"] });
         queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
       }
     },
@@ -198,6 +206,7 @@ export function useDeleteAppUserMutation() {
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ["users"] });
         queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
       }
     },
@@ -214,6 +223,52 @@ export function useResetDeviceMutation() {
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ["users"] });
         queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
+      }
+    },
+  });
+}
+
+export function useGlobalDeviceSettingsQuery() {
+  return useQuery({
+    queryKey: QUERY_KEYS.deviceSettings,
+    queryFn: () => getGlobalDeviceSettings(),
+    staleTime: 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+}
+
+export function useResetAllUsersDevicesMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: ResetAllUsersDevicesPayload = {}) =>
+      resetAllUsersDevices(payload),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: ["users"] });
+        queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
+      }
+    },
+  });
+}
+
+export function useUpdateAllUsersDeviceLimitMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateAllUsersDeviceLimitPayload) =>
+      updateAllUsersDeviceLimit(payload),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: ["users"] });
+        queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
       }
     },
