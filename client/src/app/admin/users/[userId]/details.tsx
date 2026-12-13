@@ -38,11 +38,12 @@ import {
   useAddCreditsMutation,
   useAppUserDetailsQuery,
   useDeleteAppUserMutation,
+  useDeleteManualPaymentMutation,
   useRefreshAppUserDetailsMutation,
   useResetDeviceMutation,
   useUpdateAppUserStatusMutation,
 } from "@/services/queries/admin-dashboard";
-import type { AdminDesktopDevice } from "@/types/admin";
+import type { AdminDesktopDevice, AdminUserProfilePayment } from "@/types/admin";
 import { UserProfileSkeleton } from "@/components/admin/users/users-skeleton";
 import {
   UpgradePlanDialog,
@@ -167,6 +168,8 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
   const [addCreditDialogOpen, setAddCreditDialogOpen] = useState(false);
   const [creditAmount, setCreditAmount] = useState("100");
   const [removingDeviceId, setRemovingDeviceId] = useState<string | null>(null);
+  const [paymentToDelete, setPaymentToDelete] =
+    useState<AdminUserProfilePayment | null>(null);
 
   const {
     data: detailsRes,
@@ -180,6 +183,7 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
   const resetDeviceMutation = useResetDeviceMutation();
   const statusMutation = useUpdateAppUserStatusMutation();
   const deleteMutation = useDeleteAppUserMutation();
+  const deleteManualPaymentMutation = useDeleteManualPaymentMutation();
   const addCreditsMutation = useAddCreditsMutation();
 
   const isRefreshing = refreshMutation.isPending || isRefetching;
@@ -279,6 +283,27 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to delete app user"
+      );
+    }
+  };
+
+  const handleConfirmDeleteManualPayment = async () => {
+    if (!paymentToDelete) return;
+    try {
+      const res = await deleteManualPaymentMutation.mutateAsync(
+        paymentToDelete.id || paymentToDelete._id
+      );
+      if (res.success) {
+        toast.success(
+          res.message || "Manual payment history record deleted successfully"
+        );
+        setPaymentToDelete(null);
+      } else {
+        toast.error(res.message || "Failed to delete manual payment");
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to delete manual payment"
       );
     }
   };
@@ -1111,89 +1136,136 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
                           <TableHead>Amount</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead className="text-right">Date</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {payments.map((payment) => (
-                          <TableRow key={payment.id}>
-                            <TableCell>
-                              <div className="space-y-0.5">
-                                <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">
-                                  {payment.trxID}
-                                </code>
-                                {payment.note && (
-                                  <p className="text-[11px] text-muted-foreground">
-                                    {payment.note}
-                                  </p>
+                        {payments.map((payment) => {
+                          const isManual =
+                            String(payment.gateway || "").toLowerCase().trim() ===
+                            "manual";
+                          return (
+                            <TableRow key={payment.id}>
+                              <TableCell>
+                                <div className="space-y-0.5">
+                                  <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">
+                                    {payment.trxID}
+                                  </code>
+                                  {payment.note && (
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {payment.note}
+                                    </p>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-medium">
+                                    {payment.plan?.name || "Standard"}
+                                  </span>
+                                  <span className="text-[11px] text-muted-foreground capitalize">
+                                    {payment.plan?.type}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant="outline"
+                                  className="capitalize text-xs"
+                                >
+                                  {payment.gateway}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="font-semibold">
+                                {formatBdt(payment.amount)}
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant="outline"
+                                  className="capitalize text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/25 bg-emerald-500/10"
+                                >
+                                  {payment.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
+                                {formatDateTime(payment.createdAt)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {isManual ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={deleteManualPaymentMutation.isPending}
+                                    onClick={() => setPaymentToDelete(payment)}
+                                    title="Delete manual payment record"
+                                    aria-label="Delete manual payment record"
+                                    className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">
+                                    —
+                                  </span>
                                 )}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col">
-                                <span className="text-sm font-medium">
-                                  {payment.plan?.name || "Standard"}
-                                </span>
-                                <span className="text-[11px] text-muted-foreground capitalize">
-                                  {payment.plan?.type}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className="capitalize text-xs"
-                              >
-                                {payment.gateway}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="font-semibold">
-                              {formatBdt(payment.amount)}
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className="capitalize text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/25 bg-emerald-500/10"
-                              >
-                                {payment.status}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
-                              {formatDateTime(payment.createdAt)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
 
                   <div className="md:hidden divide-y rounded-lg border">
-                    {payments.map((payment) => (
-                      <div key={payment.id} className="p-3.5 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-sm">
-                            {payment.plan?.name || payment.plan?.type}
-                          </span>
-                          <span className="font-semibold text-sm">
-                            {formatBdt(payment.amount)}
-                          </span>
+                    {payments.map((payment) => {
+                      const isManual =
+                        String(payment.gateway || "").toLowerCase().trim() ===
+                        "manual";
+                      return (
+                        <div key={payment.id} className="p-3.5 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-sm">
+                              {payment.plan?.name || payment.plan?.type}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-sm">
+                                {formatBdt(payment.amount)}
+                              </span>
+                              {isManual && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={deleteManualPaymentMutation.isPending}
+                                  onClick={() => setPaymentToDelete(payment)}
+                                  title="Delete manual payment record"
+                                  aria-label="Delete manual payment record"
+                                  className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                            <code className="font-mono">{payment.trxID}</code>
+                            <Badge
+                              variant="outline"
+                              className="capitalize text-[10px]"
+                            >
+                              {payment.gateway}
+                            </Badge>
+                            <span>{formatDateOnly(payment.createdAt)}</span>
+                          </div>
+                          {payment.note && (
+                            <p className="text-xs text-muted-foreground">
+                              {payment.note}
+                            </p>
+                          )}
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                          <code className="font-mono">{payment.trxID}</code>
-                          <Badge
-                            variant="outline"
-                            className="capitalize text-[10px]"
-                          >
-                            {payment.gateway}
-                          </Badge>
-                          <span>{formatDateOnly(payment.createdAt)}</span>
-                        </div>
-                        {payment.note && (
-                          <p className="text-xs text-muted-foreground">
-                            {payment.note}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </>
               )}
@@ -1402,6 +1474,72 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Manual Payment Confirmation Dialog */}
+      <AlertDialog
+        open={Boolean(paymentToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deleteManualPaymentMutation.isPending) {
+            setPaymentToDelete(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Manual Payment Record?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p>
+                  This permanently removes this manually recorded payment from{" "}
+                  <span className="font-semibold text-foreground">
+                    {user.name}
+                  </span>
+                  &apos;s payment history and platform revenue totals. Their
+                  active plan and credits will remain unchanged.
+                </p>
+                {paymentToDelete && (
+                  <div className="rounded-lg border bg-muted/40 p-3 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Amount</span>
+                      <span className="font-semibold text-foreground tabular-nums">
+                        {formatBdt(paymentToDelete.amount)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Trx ID</span>
+                      <code className="font-mono text-foreground">
+                        {paymentToDelete.trxID}
+                      </code>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteManualPaymentMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmDeleteManualPayment();
+              }}
+              disabled={deleteManualPaymentMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 gap-1.5"
+            >
+              {deleteManualPaymentMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Payment"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

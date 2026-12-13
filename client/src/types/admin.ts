@@ -595,6 +595,14 @@ export interface PaymentResponse {
   };
 }
 
+export interface DeleteManualPaymentResponse {
+  id: string;
+  paymentID: string;
+  trxID: string;
+  amount: number;
+  userId: string | null;
+}
+
 export type PaymentTransactionStatus =
   | "initiated"
   | "pending"

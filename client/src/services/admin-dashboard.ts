@@ -16,6 +16,7 @@ import {
   UpdateAppUserResponse,
   UsersStatisticsData,
   PaymentResponse,
+  DeleteManualPaymentResponse,
   AdminPaymentTransactionsResponse,
   GetAdminPaymentTransactionsParams,
   ReconcilePaymentResponse,
@@ -365,6 +366,23 @@ export const downloadPaymentHistory = async (
         };
       }
     }
+    if (err.response?.data) {
+      return err.response.data;
+    }
+    throw error;
+  }
+};
+
+export const deleteManualPaymentHistory = async (
+  paymentId: string,
+): Promise<ApiResponse<DeleteManualPaymentResponse> | ApiErrorResponse> => {
+  try {
+    const result = await api.delete(
+      `/admin/paymentHistory/${encodeURIComponent(paymentId)}`,
+    );
+    return result.data;
+  } catch (error) {
+    const err = error as AxiosApiError;
     if (err.response?.data) {
       return err.response.data;
     }

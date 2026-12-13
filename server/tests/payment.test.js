@@ -36,8 +36,15 @@ const {
   createPaymentService,
 } = await import("../src/services/payment/payment.service.js");
 
-const { createPaystationPaymentSchema, paymentInvoiceParamSchema } =
-  await import("../src/validations/index.js");
+const {
+  createPaystationPaymentSchema,
+  paymentIdParamSchema,
+  paymentInvoiceParamSchema,
+} = await import("../src/validations/index.js");
+
+const { isManualPaymentRecord } = await import(
+  "../src/controllers/admin.controller.js"
+);
 
 const { PAYMENT_STATUS } = await import("../src/constants/index.js");
 
@@ -783,4 +790,32 @@ test("verifyAndFulfillTransaction enforces idempotency, lock safety, amount inte
   assert.equal(mocksD.counters.referrals, 1);
   assert.equal(mocksD.counters.promos, 1);
   assert.equal(mocksD.appPayments.size, 1);
+});
+
+test("isManualPaymentRecord allows only manual non-gateway payments and paymentIdParamSchema validates ObjectIds", () => {
+  assert.equal(
+    isManualPaymentRecord({ gateway: "manual", transactionId: null }),
+    true
+  );
+  assert.equal(isManualPaymentRecord({ gateway: "MANUAL" }), true);
+  assert.equal(
+    isManualPaymentRecord({
+      gateway: "manual",
+      transactionId: "507f1f77bcf86cd799439011",
+    }),
+    false
+  );
+  assert.equal(isManualPaymentRecord({ gateway: "paystation" }), false);
+  assert.equal(isManualPaymentRecord({ gateway: "bkash" }), false);
+  assert.equal(isManualPaymentRecord(null), false);
+
+  assert.equal(
+    paymentIdParamSchema.safeParse({ paymentId: "507f1f77bcf86cd799439011" })
+      .success,
+    true
+  );
+  assert.equal(
+    paymentIdParamSchema.safeParse({ paymentId: "invalid-id" }).success,
+    false
+  );
 });
