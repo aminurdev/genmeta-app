@@ -27,6 +27,7 @@ import {
   SearchCheck,
   ShieldCheck,
   Tag,
+  Trash2,
   X,
   XCircle,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import { toast } from "sonner";
 
 import {
   useAdminPaymentTransactionsQuery,
+  useDeleteManualPaymentMutation,
   useExportPaymentsCsvMutation,
   usePaymentsHistoryQuery,
   useReconcilePaymentMutation,
@@ -61,9 +63,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -222,6 +235,13 @@ function getPlanTypeBadge(type?: string) {
   );
 }
 
+function isManualPayment(payment: Pick<PaymentRecord, "gateway" | "transactionId">): boolean {
+  return (
+    String(payment.gateway || "").toLowerCase().trim() === "manual" &&
+    !payment.transactionId
+  );
+}
+
 function getCustomerFromPayment(payment: PaymentRecord) {
   const populated =
     payment.userId && typeof payment.userId === "object"
@@ -285,6 +305,9 @@ export function PaymentHistoryPage() {
   // Interactive Modal / Action State
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
+    null,
+  );
+  const [paymentToDelete, setPaymentToDelete] = useState<PaymentRecord | null>(
     null,
   );
   const [selectedTransaction, setSelectedTransaction] =
@@ -359,6 +382,7 @@ export function PaymentHistoryPage() {
 
   const refreshMutation = useRefreshPaymentsMutation();
   const exportMutation = useExportPaymentsCsvMutation();
+  const deleteManualPaymentMutation = useDeleteManualPaymentMutation();
   const reconcileOneMutation = useReconcilePaymentMutation();
   const reconcilePendingMutation = useReconcilePendingPaymentsMutation();
   const verifyTrxMutation = useVerifyPaystationTrxMutation();
@@ -478,6 +502,30 @@ export function PaymentHistoryPage() {
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to sync payment data",
+      );
+    }
+  };
+
+  const handleConfirmDeleteManualPayment = async () => {
+    if (!paymentToDelete) return;
+    try {
+      const res = await deleteManualPaymentMutation.mutateAsync(
+        paymentToDelete._id,
+      );
+      if (!res.success) {
+        toast.error(res.message || "Failed to delete manual payment");
+        return;
+      }
+      toast.success(
+        res.message || "Manual payment history record deleted successfully",
+      );
+      if (selectedPayment?._id === paymentToDelete._id) {
+        setSelectedPayment(null);
+      }
+      setPaymentToDelete(null);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to delete manual payment",
       );
     }
   };
@@ -1294,16 +1342,32 @@ export function PaymentHistoryPage() {
                           </TableCell>
 
                           <TableCell className="text-right">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedPayment(payment)}
-                              className="h-8 px-2.5 text-xs gap-1.5"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>Receipt</span>
-                            </Button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedPayment(payment)}
+                                className="h-8 px-2.5 text-xs gap-1.5"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>Receipt</span>
+                              </Button>
+                              {isManualPayment(payment) && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  onClick={() => setPaymentToDelete(payment)}
+                                  disabled={deleteManualPaymentMutation.isPending}
+                                  title="Delete manual payment record"
+                                  aria-label="Delete manual payment record"
+                                  className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/25"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -1433,6 +1497,20 @@ export function PaymentHistoryPage() {
                               <span>Profile</span>
                               <ExternalLink className="h-3 w-3" />
                             </Link>
+                          </Button>
+                        )}
+                        {isManualPayment(payment) && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setPaymentToDelete(payment)}
+                            disabled={deleteManualPaymentMutation.isPending}
+                            title="Delete manual payment record"
+                            aria-label="Delete manual payment record"
+                            className="h-8 w-8 shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/25"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         )}
                       </div>
@@ -2095,6 +2173,22 @@ export function PaymentHistoryPage() {
                     </div>
                   </div>
                 )}
+
+                {isManualPayment(selectedPayment) && (
+                  <DialogFooter className="pt-2 border-t">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setPaymentToDelete(selectedPayment)}
+                      disabled={deleteManualPaymentMutation.isPending}
+                      className="gap-1.5"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Delete Manual Payment</span>
+                    </Button>
+                  </DialogFooter>
+                )}
               </div>
             );
           })()}
@@ -2364,6 +2458,75 @@ export function PaymentHistoryPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Confirmation Dialog: Delete Manual Payment History */}
+      <AlertDialog
+        open={Boolean(paymentToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deleteManualPaymentMutation.isPending) {
+            setPaymentToDelete(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Manual Payment Record?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p>
+                  This will permanently remove this manually recorded payment
+                  from payment history and revenue totals. The user&apos;s
+                  active plan and credits will not be changed.
+                </p>
+                {paymentToDelete && (
+                  <div className="rounded-lg border bg-muted/40 p-3 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Customer</span>
+                      <span className="font-medium text-foreground truncate">
+                        {getCustomerFromPayment(paymentToDelete).name}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Amount</span>
+                      <span className="font-semibold text-foreground tabular-nums">
+                        {formatCurrency(paymentToDelete.amount)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Trx ID</span>
+                      <code className="font-mono text-foreground">
+                        {paymentToDelete.trxID}
+                      </code>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteManualPaymentMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmDeleteManualPayment();
+              }}
+              disabled={deleteManualPaymentMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 gap-1.5"
+            >
+              {deleteManualPaymentMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Payment"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

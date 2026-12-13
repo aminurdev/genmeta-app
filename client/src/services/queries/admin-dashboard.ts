@@ -14,6 +14,7 @@ import {
   getUserStats,
   getPaymentsHistory,
   downloadPaymentHistory,
+  deleteManualPaymentHistory,
   getAdminPaymentTransactions,
   reconcilePaymentByInvoice,
   reconcilePendingPayments,
@@ -383,6 +384,21 @@ export function useExportPaymentsCsvMutation() {
   return useMutation({
     mutationFn: (params: GetPaymentsHistoryParams = {}) =>
       downloadPaymentHistory(params),
+  });
+}
+
+export function useDeleteManualPaymentMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (paymentId: string) => deleteManualPaymentHistory(paymentId),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: ["admin", "paymentHistory"] });
+        queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
+      }
+    },
   });
 }
 

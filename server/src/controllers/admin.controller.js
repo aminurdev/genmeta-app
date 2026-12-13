@@ -20,6 +20,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_PRIORITIES,
+  PAYMENT_GATEWAYS,
   PLAN_TYPES,
   USER_ROLES,
   WITHDRAWAL_STATUS,
@@ -1912,6 +1913,57 @@ export const getPaymentsHistory = asyncHandler(async (req, res) => {
       refreshed: isExplicitRefresh,
     },
   }).send(res);
+});
+
+export function isManualPaymentRecord(payment) {
+  if (!payment || typeof payment !== "object") return false;
+  const gateway = String(payment.gateway || "").toLowerCase().trim();
+  if (gateway !== PAYMENT_GATEWAYS.MANUAL) return false;
+  if (payment.transactionId) return false;
+  return true;
+}
+
+export const deleteManualPaymentHistory = asyncHandler(async (req, res) => {
+  const { paymentId } = req.params;
+
+  if (!paymentId || !mongoose.Types.ObjectId.isValid(paymentId)) {
+    throw new ApiError(400, "Valid payment ID is required.");
+  }
+
+  const payment = await AppPayment.findById(paymentId).lean();
+  if (!payment) {
+    throw new ApiError(404, "Payment history record not found.");
+  }
+
+  if (!isManualPaymentRecord(payment)) {
+    throw new ApiError(
+      400,
+      "Only manually added payment history records can be deleted."
+    );
+  }
+
+  const deleted = await AppPayment.findOneAndDelete({
+    _id: payment._id,
+    gateway: PAYMENT_GATEWAYS.MANUAL,
+    $or: [{ transactionId: null }, { transactionId: { $exists: false } }],
+  }).lean();
+
+  if (!deleted) {
+    throw new ApiError(404, "Manual payment history record not found.");
+  }
+
+  return new ApiResponse(
+    200,
+    true,
+    "Manual payment history record deleted successfully.",
+    {
+      id: deleted._id.toString(),
+      paymentID: deleted.paymentID,
+      trxID: deleted.trxID,
+      amount: deleted.amount ?? 0,
+      userId: deleted.userId ? deleted.userId.toString() : null,
+    }
+  ).send(res);
 });
 
 export const downloadPaymentsHistory = asyncHandler(async (req, res) => {

@@ -332,6 +332,13 @@ export const paymentInvoiceParamSchema = z.object({
     .regex(/^[A-Za-z0-9_-]+$/, "Invalid invoice number format"),
 });
 
+export const paymentIdParamSchema = z.object({
+  paymentId: z
+    .string()
+    .trim()
+    .regex(/^[a-fA-F0-9]{24}$/, "Valid Payment ID is required"),
+});
+
 // === NOTIFICATION SCHEMAS ===
 export const listNotificationsQuerySchema = z.object({
   scope: z.enum(["user", "admin", "all"]).optional().default("user"),

@@ -1,6 +1,7 @@
 import express from "express";
 
 import {
+  deleteManualPaymentHistory,
   downloadPaymentsHistory,
   getAdminDashboardStats,
   getAllReferrals,
@@ -27,6 +28,7 @@ import {
 import { validate } from "../middlewares/validate.middleware.js";
 import {
   bulkUpdateProcessErrorStatusSchema,
+  paymentIdParamSchema,
   updateProcessErrorStatusSchema,
 } from "../validations/index.js";
 
@@ -48,6 +50,12 @@ router.get(
   "/paymentHistory/download",
   authenticateAndVerifyAdmin,
   downloadPaymentsHistory
+);
+router.delete(
+  "/paymentHistory/:paymentId",
+  authenticateAndVerifyAdmin,
+  validate(paymentIdParamSchema, "params"),
+  deleteManualPaymentHistory
 );
 
 router.get("/referral", authenticateAndVerifyAdmin, getAllReferrals);
