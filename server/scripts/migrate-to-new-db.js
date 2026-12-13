@@ -9,7 +9,7 @@ function parseCliArgs(argv) {
     sourceDbName: "GenMetaApp",
     targetUri: "mongodb://127.0.0.1:27017",
     targetDbName: "GenMeta_V2",
-    dropTarget: false,
+    dropTarget: yes,
     dryRun: false,
     includeLegacyOrders: true,
     includePaymentTransactions: true,
