@@ -2,31 +2,83 @@ import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/api.error.js";
 import { PromoCode } from "../models/promocode.model.js";
+import { PromoCodeRedemption } from "../models/promoCodeRedemption.model.js";
 import { ApiResponse } from "../utils/apiResponse.js";
+import { PROMO_APPLIES_TO } from "../constants/index.js";
 
-const createPromoCode = asyncHandler(async (req, res) => {
+const NO_STORE_CACHE = "no-store, no-cache, must-revalidate, private";
+const ALLOWED_LIFECYCLE_STATUSES = new Set([
+  "live",
+  "scheduled",
+  "expired",
+  "exhausted",
+  "inactive",
+]);
+
+function normalizeUsageLimit(rawValue) {
+  if (rawValue === null || rawValue === "" || rawValue === undefined) {
+    return null;
+  }
+  const parsed = parseInt(rawValue, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : null;
+}
+
+function serializePromoCode(doc, now = new Date(), ledgerCount = 0) {
+  const usedBy = Array.isArray(doc.usedCount) ? doc.usedCount : [];
+  const usedCount = Math.max(usedBy.length, Number(ledgerCount) || 0);
+  const validFrom = doc.validFrom ? new Date(doc.validFrom) : null;
+  const validUntil = doc.validUntil ? new Date(doc.validUntil) : null;
+  const limit =
+    doc.usageLimit !== null && doc.usageLimit !== undefined
+      ? Number(doc.usageLimit)
+      : null;
+
+  let lifecycleStatus = "live";
+  if (!doc.isActive) {
+    lifecycleStatus = "inactive";
+  } else if (validUntil && now > validUntil) {
+    lifecycleStatus = "expired";
+  } else if (validFrom && now < validFrom) {
+    lifecycleStatus = "scheduled";
+  } else if (limit !== null && usedCount >= limit) {
+    lifecycleStatus = "exhausted";
+  }
+
+  const remainingUses = limit !== null ? Math.max(0, limit - usedCount) : null;
+
+  return {
+    ...doc,
+    usedCount,
+    usedBy,
+    usageLimit: limit,
+    lifecycleStatus,
+    remainingUses,
+  };
+}
+
+export const createPromoCode = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", NO_STORE_CACHE);
   const {
     code,
     description,
     discountPercent,
-    isActive,
-    appliesTo,
+    isActive = true,
+    appliesTo = PROMO_APPLIES_TO.BOTH,
     usageLimit,
     validFrom,
     validUntil,
   } = req.body;
 
   if (!code || !discountPercent || !validFrom || !validUntil) {
-    throw new ApiError(400, "All required fields must be provided");
+    throw new ApiError(400, "All required fields (code, discountPercent, validFrom, validUntil) must be provided");
   }
 
-  // Check if code already exists
-  const existingCode = await PromoCode.findOne({ code: code.toUpperCase() });
+  const normalizedCode = code.toUpperCase().trim();
+  const existingCode = await PromoCode.findOne({ code: normalizedCode });
   if (existingCode) {
     throw new ApiError(409, "A promo code with this code already exists");
   }
 
-  // Validate dates
   const fromDate = new Date(validFrom);
   const untilDate = new Date(validUntil);
 
@@ -39,68 +91,171 @@ const createPromoCode = asyncHandler(async (req, res) => {
   }
 
   const promoCode = await PromoCode.create({
-    code: code.toUpperCase(),
-    description,
-    discountPercent,
-    isActive: isActive !== undefined ? isActive : true,
-    appliesTo: appliesTo || "both",
-    usageLimit,
+    code: normalizedCode,
+    description: description ? String(description).trim() : "",
+    discountPercent: Number(discountPercent),
+    isActive: Boolean(isActive),
+    appliesTo,
+    usageLimit: normalizeUsageLimit(usageLimit),
     validFrom: fromDate,
     validUntil: untilDate,
   });
 
   return new ApiResponse(201, true, "Promo code created successfully", {
-    promoCode,
+    promoCode: serializePromoCode(promoCode.toObject(), new Date(), 0),
   }).send(res);
 });
 
-const getAllPromoCodes = asyncHandler(async (req, res) => {
-  const { active, appliesTo } = req.query;
+export const getAllPromoCodes = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", NO_STORE_CACHE);
+  const {
+    search = "",
+    status = "all",
+    active,
+    appliesTo,
+    sortBy = "createdAt",
+    sortOrder = "desc",
+    page = 1,
+    limit = 10,
+    refresh,
+  } = req.query;
 
-  const filter = {};
+  const now = new Date();
+  const isExplicitRefresh = refresh === "true" || refresh === "1";
 
-  if (active !== undefined) {
-    filter.isActive = active === "true";
+  if (appliesTo && !Object.values(PROMO_APPLIES_TO).includes(appliesTo)) {
+    throw new ApiError(400, "Invalid appliesTo parameter");
   }
 
-  if (appliesTo) {
-    if (["subscription", "credit", "both"].includes(appliesTo)) {
-      filter.appliesTo = appliesTo;
-    } else {
-      throw new ApiError(400, "Invalid appliesTo parameter");
+  const [promoDocs, redemptionCounts] = await Promise.all([
+    PromoCode.find({}).lean(),
+    PromoCodeRedemption.aggregate([
+      { $group: { _id: "$promoCodeId", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const redemptionCountMap = new Map(
+    redemptionCounts.map((row) => [String(row._id), row.count || 0])
+  );
+
+  const allSerialized = promoDocs.map((doc) =>
+    serializePromoCode(doc, now, redemptionCountMap.get(String(doc._id)) || 0)
+  );
+
+  const summary = {
+    totalPromoCodes: allSerialized.length,
+    livePromoCodes: 0,
+    scheduledPromoCodes: 0,
+    expiredPromoCodes: 0,
+    exhaustedPromoCodes: 0,
+    inactivePromoCodes: 0,
+    totalRedemptions: 0,
+  };
+
+  for (const item of allSerialized) {
+    summary.totalRedemptions += item.usedCount;
+    if (item.lifecycleStatus === "live") summary.livePromoCodes += 1;
+    else if (item.lifecycleStatus === "scheduled") summary.scheduledPromoCodes += 1;
+    else if (item.lifecycleStatus === "expired") summary.expiredPromoCodes += 1;
+    else if (item.lifecycleStatus === "exhausted") summary.exhaustedPromoCodes += 1;
+    else if (item.lifecycleStatus === "inactive") summary.inactivePromoCodes += 1;
+  }
+
+  const trimmedSearch = String(search || "").trim().toLowerCase();
+  const filtered = allSerialized.filter((item) => {
+    if (active !== undefined && active !== "") {
+      const wantActive = active === "true";
+      if (item.isActive !== wantActive) return false;
     }
-  }
 
-  const promoCodes = await PromoCode.find(filter).sort({ validUntil: 1 });
+    if (status && status !== "all" && ALLOWED_LIFECYCLE_STATUSES.has(String(status))) {
+      if (item.lifecycleStatus !== status) return false;
+    }
+
+    if (appliesTo && item.appliesTo !== appliesTo) {
+      return false;
+    }
+
+    if (trimmedSearch) {
+      const codeMatch = String(item.code || "").toLowerCase().includes(trimmedSearch);
+      const descMatch = String(item.description || "").toLowerCase().includes(trimmedSearch);
+      if (!codeMatch && !descMatch) return false;
+    }
+
+    return true;
+  });
+
+  const sortDir = sortOrder === "asc" ? 1 : -1;
+  filtered.sort((a, b) => {
+    let cmp = 0;
+    if (sortBy === "code") {
+      cmp = String(a.code || "").localeCompare(String(b.code || ""));
+    } else if (sortBy === "discountPercent") {
+      cmp = (a.discountPercent || 0) - (b.discountPercent || 0);
+    } else if (sortBy === "usedCount") {
+      cmp = (a.usedCount || 0) - (b.usedCount || 0);
+    } else if (sortBy === "validUntil") {
+      cmp = new Date(a.validUntil || 0).getTime() - new Date(b.validUntil || 0).getTime();
+    } else {
+      cmp = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+    }
+    return cmp * sortDir;
+  });
+
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+  const total = filtered.length;
+  const totalPages = Math.ceil(total / limitNum);
+  const skip = (pageNum - 1) * limitNum;
+  const promoCodes = filtered.slice(skip, skip + limitNum);
 
   return new ApiResponse(200, true, "Promo codes fetched successfully", {
     promoCodes,
+    summary,
+    pagination: {
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages,
+    },
+    meta: {
+      generatedAt: now.toISOString(),
+      refreshed: isExplicitRefresh,
+    },
   }).send(res);
 });
 
-const getPromoCodeById = asyncHandler(async (req, res) => {
+export const getPromoCodeById = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", NO_STORE_CACHE);
   const { id } = req.params;
 
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw new ApiError(400, "Invalid promo code ID format");
   }
 
-  const promoCode = await PromoCode.findById(id);
+  const [promoCode, ledgerCount] = await Promise.all([
+    PromoCode.findById(id).lean(),
+    PromoCodeRedemption.countDocuments({ promoCodeId: id }),
+  ]);
 
   if (!promoCode) {
     throw new ApiError(404, "Promo code not found");
   }
 
   return new ApiResponse(200, true, "Promo code fetched successfully", {
-    promoCode,
+    promoCode: serializePromoCode(promoCode, new Date(), ledgerCount),
   }).send(res);
 });
 
-const getPromoCodeByCode = asyncHandler(async (req, res) => {
+export const getPromoCodeByCode = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", NO_STORE_CACHE);
   const { code } = req.params;
 
-  const promoCode = await PromoCode.findOne({ code: code.toUpperCase() });
+  if (!code) {
+    throw new ApiError(400, "Promo code is required");
+  }
 
+  const promoCode = await PromoCode.findOne({ code: code.toUpperCase().trim() }).lean();
   if (!promoCode) {
     throw new ApiError(404, "Promo code not found");
   }
@@ -110,8 +265,19 @@ const getPromoCodeByCode = asyncHandler(async (req, res) => {
   }).send(res);
 });
 
-const updatePromoCode = asyncHandler(async (req, res) => {
+export const updatePromoCode = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", NO_STORE_CACHE);
   const { id } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ApiError(400, "Invalid promo code ID format");
+  }
+
+  const existingDoc = await PromoCode.findById(id);
+  if (!existingDoc) {
+    throw new ApiError(404, "Promo code not found");
+  }
+
   const {
     code,
     description,
@@ -123,75 +289,63 @@ const updatePromoCode = asyncHandler(async (req, res) => {
     validUntil,
   } = req.body;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new ApiError(400, "Invalid promo code ID format");
-  }
-
-  if (code) {
-    const existingCode = await PromoCode.findOne({
-      code: code.toUpperCase(),
+  if (code !== undefined) {
+    const normalizedCode = String(code).toUpperCase().trim();
+    const conflict = await PromoCode.findOne({
+      code: normalizedCode,
       _id: { $ne: id },
     });
-
-    if (existingCode) {
+    if (conflict) {
       throw new ApiError(409, "A promo code with this code already exists");
     }
+    existingDoc.code = normalizedCode;
   }
 
-  // Validate dates if provided
-  let fromDate, untilDate;
+  const finalFrom =
+    validFrom !== undefined ? new Date(validFrom) : existingDoc.validFrom;
+  const finalUntil =
+    validUntil !== undefined ? new Date(validUntil) : existingDoc.validUntil;
 
-  if (validFrom) {
-    fromDate = new Date(validFrom);
-    if (isNaN(fromDate.getTime())) {
-      throw new ApiError(400, "Invalid validFrom date format");
-    }
+  if (isNaN(finalFrom.getTime()) || isNaN(finalUntil.getTime())) {
+    throw new ApiError(400, "Invalid date format provided");
   }
 
-  if (validUntil) {
-    untilDate = new Date(validUntil);
-    if (isNaN(untilDate.getTime())) {
-      throw new ApiError(400, "Invalid validUntil date format");
-    }
+  if (finalFrom >= finalUntil) {
+    throw new ApiError(400, "Valid from date must be before valid until date");
   }
 
-  // If both dates are provided, validate them together
-  if (validFrom && validUntil) {
-    if (fromDate >= untilDate) {
-      throw new ApiError(
-        400,
-        "Valid from date must be before valid until date"
-      );
-    }
+  existingDoc.validFrom = finalFrom;
+  existingDoc.validUntil = finalUntil;
+
+  if (description !== undefined) {
+    existingDoc.description = String(description).trim();
+  }
+  if (discountPercent !== undefined) {
+    existingDoc.discountPercent = Number(discountPercent);
+  }
+  if (isActive !== undefined) {
+    existingDoc.isActive = Boolean(isActive);
+  }
+  if (appliesTo !== undefined) {
+    existingDoc.appliesTo = appliesTo;
+  }
+  if (usageLimit !== undefined) {
+    existingDoc.usageLimit = normalizeUsageLimit(usageLimit);
   }
 
-  const promoCode = await PromoCode.findByIdAndUpdate(
-    id,
-    {
-      $set: {
-        ...(code && { code: code.toUpperCase() }),
-        ...(description !== undefined && { description }),
-        ...(discountPercent !== undefined && { discountPercent }),
-        ...(isActive !== undefined && { isActive }),
-        ...(appliesTo && { appliesTo }),
-        ...(usageLimit !== undefined && { usageLimit }),
-        ...(validFrom && { validFrom: fromDate }),
-        ...(validUntil && { validUntil: untilDate }),
-      },
-    },
-    { new: true }
-  );
+  await existingDoc.save();
 
-  if (!promoCode) {
-    throw new ApiError(404, "Promo code not found");
-  }
+  const ledgerCount = await PromoCodeRedemption.countDocuments({
+    promoCodeId: existingDoc._id,
+  });
 
   return new ApiResponse(200, true, "Promo code updated successfully", {
-    promoCode,
+    promoCode: serializePromoCode(existingDoc.toObject(), new Date(), ledgerCount),
   }).send(res);
 });
 
-const deletePromoCode = asyncHandler(async (req, res) => {
+export const deletePromoCode = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", NO_STORE_CACHE);
   const { id } = req.params;
 
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -199,96 +353,95 @@ const deletePromoCode = asyncHandler(async (req, res) => {
   }
 
   const promoCode = await PromoCode.findByIdAndDelete(id);
-
   if (!promoCode) {
     throw new ApiError(404, "Promo code not found");
   }
 
-  return new ApiResponse(200, true, "Promo code deleted successfully", {}).send(
-    res
-  );
+  return new ApiResponse(200, true, "Promo code deleted successfully").send(res);
 });
 
-const validatePromoCode = asyncHandler(async (req, res) => {
-  const { code } = req.body;
-
-  console.log({ code });
+export const validatePromoCode = asyncHandler(async (req, res) => {
+  const { code, planType } = req.body;
 
   if (!code) {
     throw new ApiError(400, "Promo code is required");
   }
 
-  const promoCode = await PromoCode.findOne({ code: code.toUpperCase() });
+  const normalizedCode = code.toUpperCase().trim();
+  const promoCode = await PromoCode.findOne({
+    code: normalizedCode,
+    isActive: true,
+  });
 
   if (!promoCode) {
-    throw new ApiError(404, "Invalid promo code");
+    throw new ApiError(404, "Invalid or inactive promo code");
   }
 
-  // Check if the code is active
-  if (!promoCode.isActive) {
-    throw new ApiError(400, "This promo code is no longer active");
-  }
-
-  // Check if usage limit is reached
-  if (
-    promoCode.usageLimit !== null &&
-    promoCode.usedCount >= promoCode.usageLimit
-  ) {
-    throw new ApiError(400, "This promo code has reached its usage limit");
-  }
-
-  // Check if the code is within valid date range
   const now = new Date();
-  if (now < promoCode.validFrom || now > promoCode.validUntil) {
-    throw new ApiError(400, "This promo code is not valid");
+  if (now < promoCode.validFrom) {
+    throw new ApiError(400, "Promo code is not yet active");
   }
 
-  // Return the valid promo code with details
+  if (now > promoCode.validUntil) {
+    throw new ApiError(400, "Promo code has expired");
+  }
+
+  if (planType && promoCode.appliesTo !== PROMO_APPLIES_TO.BOTH && promoCode.appliesTo !== planType) {
+    throw new ApiError(400, `This promo code only applies to ${promoCode.appliesTo} plans`);
+  }
+
+  if (promoCode.usageLimit !== null && (promoCode.usedCount || []).length >= promoCode.usageLimit) {
+    throw new ApiError(400, "Promo code usage limit has been reached");
+  }
+
   return new ApiResponse(200, true, "Promo code is valid", {
     promoCode: {
+      _id: promoCode._id,
       code: promoCode.code,
       discountPercent: promoCode.discountPercent,
       appliesTo: promoCode.appliesTo,
-      validUntil: promoCode.validUntil,
+      description: promoCode.description,
     },
   }).send(res);
 });
 
-const incrementPromoCodeUsage = asyncHandler(async (req, res) => {
+export const incrementPromoCodeUsage = asyncHandler(async (req, res) => {
   const { code } = req.params;
+  const userId = req.user._id;
 
   if (!code) {
     throw new ApiError(400, "Promo code is required");
   }
 
-  const promoCode = await PromoCode.findOneAndUpdate(
-    { code: code.toUpperCase() },
-    { $inc: { usedCount: 1 } },
-    { new: true }
-  );
-
+  const normalizedCode = code.toUpperCase().trim();
+  const promoCode = await PromoCode.findOne({ code: normalizedCode, isActive: true });
   if (!promoCode) {
-    throw new ApiError(404, "Promo code not found");
+    throw new ApiError(404, "Promo code not found or inactive");
   }
 
-  return new ApiResponse(
-    200,
-    true,
-    "Promo code usage incremented successfully",
-    {
-      usedCount: promoCode.usedCount,
-      usageLimit: promoCode.usageLimit,
-    }
-  ).send(res);
-});
+  if (promoCode.usedCount && promoCode.usedCount.includes(userId.toString())) {
+    throw new ApiError(400, "You have already used this promo code");
+  }
 
-export {
-  createPromoCode,
-  getAllPromoCodes,
-  getPromoCodeById,
-  getPromoCodeByCode,
-  updatePromoCode,
-  deletePromoCode,
-  validatePromoCode,
-  incrementPromoCodeUsage,
-};
+  promoCode.usedCount.push(userId.toString());
+  await promoCode.save();
+
+  // Log in normalized ledger
+  await PromoCodeRedemption.updateOne(
+    { promoCodeId: promoCode._id, userId },
+    {
+      $setOnInsert: {
+        promoCodeId: promoCode._id,
+        code: promoCode.code,
+        userId,
+        discountPercent: promoCode.discountPercent,
+        createdAt: new Date(),
+      },
+    },
+    { upsert: true }
+  );
+
+  return new ApiResponse(200, true, "Promo code usage registered successfully", {
+    promoCode,
+  }).send(res);
+});

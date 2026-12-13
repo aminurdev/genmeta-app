@@ -1,48 +1,29 @@
-"use server";
+import {
+  getClientCookie,
+  setClientCookie,
+  deleteClientCookie,
+} from "./cookies-client";
+import { deleteServerTokens } from "./cookies-server";
+import { LEGACY_COOKIE_NAMES, SESSION_HINT_COOKIE_NAME } from "./auth-constants";
 
-import { cookies } from "next/headers";
-import { ENV } from "./env";
+export { getClientCookie, setClientCookie, deleteClientCookie };
 
-// Common token management utilities
-const getTokenCookieOptions = (maxAge: number) => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  maxAge,
-  path: "/",
-});
+/**
+ * Clean up non-HttpOnly hint and legacy token cookies on logout.
+ * Primary session cookies (gm_access_token, gm_refresh_token) are HttpOnly and managed by Express.
+ */
+export async function deleteTokens(): Promise<void> {
+  if (typeof window !== "undefined") {
+    deleteClientCookie(SESSION_HINT_COOKIE_NAME);
+    for (const name of LEGACY_COOKIE_NAMES) {
+      deleteClientCookie(name);
+    }
+    return;
+  }
 
-export const getTokenFromCookie = async (
-  tokenType: "accessToken" | "refreshToken",
-): Promise<string | null> => {
-  const token = (await cookies()).get(tokenType)?.value;
-  return token || null;
-};
-
-export const setTokens = async (
-  accessToken: string,
-  refreshToken: string,
-): Promise<void> => {
-  const cookieStore = await cookies();
-  cookieStore.set(
-    "accessToken",
-    accessToken,
-    getTokenCookieOptions(60 * 60 * 24 * Number(ENV.accessTokenExpiry)),
-  );
-  cookieStore.set(
-    "refreshToken",
-    refreshToken,
-    getTokenCookieOptions(60 * 60 * 24 * Number(ENV.refreshTokenExpiry)),
-  );
-};
-
-export const deleteTokens = async (): Promise<void> => {
-  const cookieStore = await cookies();
-  cookieStore.delete("accessToken");
-  cookieStore.delete("refreshToken");
-};
-
-export const getAccessToken = async (): Promise<string | null> => {
-  const token = await getTokenFromCookie("accessToken");
-  return token;
-};
+  try {
+    await deleteServerTokens();
+  } catch {
+    // Non-fatal in read-only Server Component contexts
+  }
+}

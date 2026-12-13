@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: "latest",
+  },
+  async rewrites() {
+    const backendApiUrl = (process.env.NEXT_PUBLIC_API_BASE_URL!).replace(/\/+$/, "");
+
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${backendApiUrl}/:path*`,
+      },
+    ];
+  },
   async redirects() {
     return [
       {

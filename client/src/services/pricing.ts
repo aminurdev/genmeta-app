@@ -1,22 +1,11 @@
 import { ApiErrorResponse, ApiResponse, AxiosApiError } from "@/types";
 import {
   PaymentCreateResponse,
+  PaymentStatusData,
   PricingResponse,
   PromoCodeRes,
 } from "@/types/pricing";
 import { api } from "./api-client";
-
-// export const getAllPricing = async (): Promise<
-//   ApiResponse<PricingResponse> | ApiErrorResponse
-// > => {
-//   const res = await fetch(
-//     `${process.env.NEXT_PUBLIC_API_BASE_URL}/pricing/plans`,
-//     {
-//       cache: "force-cache",
-//     }
-//   );
-//   return res.json();
-// };
 
 export const getAllPricing = async (): Promise<
   ApiResponse<PricingResponse> | ApiErrorResponse
@@ -29,29 +18,64 @@ type createPaymentParams = {
   planId: string;
   type: string;
   promoCode?: string;
-  paymentMethod: string;
+  paymentMethod?: string;
+  customerPhone?: string;
+  idempotencyKey?: string;
 };
 
 export const createPayment = async ({
   planId,
   type,
   promoCode,
-  paymentMethod,
+  paymentMethod = "paystation",
+  customerPhone,
+  idempotencyKey,
 }: createPaymentParams): Promise<
   ApiResponse<PaymentCreateResponse> | ApiErrorResponse
 > => {
   try {
-    // Determine the endpoint based on payment method
-    const endpoint = paymentMethod === "paystation" 
-      ? "/payment/create-paystation-payment"
-      : "/payment/create-app-payment";
-    
-    const result = await api.post(endpoint, {
-      planId,
-      type,
-      promoCode,
-      paymentMethod,
-    });
+    const result = await api.post(
+      "/payment/create-paystation-payment",
+      {
+        planId,
+        type,
+        promoCode,
+        paymentMethod,
+        ...(customerPhone ? { customerPhone } : {}),
+        ...(idempotencyKey ? { idempotencyKey } : {}),
+      },
+      idempotencyKey
+        ? {
+            headers: {
+              "Idempotency-Key": idempotencyKey,
+            },
+          }
+        : undefined
+    );
+    return result.data;
+  } catch (error) {
+    const err = error as AxiosApiError;
+    return (
+      err.response?.data ?? {
+        success: false,
+        statusCode: err.response?.status ?? 500,
+        message: err.message || "Unexpected error occurred",
+      }
+    );
+  }
+};
+
+export const getPaymentStatus = async (
+  invoiceNumber: string,
+  options?: { refresh?: boolean }
+): Promise<ApiResponse<{ transaction: PaymentStatusData }> | ApiErrorResponse> => {
+  try {
+    const result = await api.get(
+      `/payment/status/${encodeURIComponent(invoiceNumber)}`,
+      {
+        params: options?.refresh ? { refresh: "true" } : undefined,
+      }
+    );
     return result.data;
   } catch (error) {
     const err = error as AxiosApiError;
@@ -66,10 +90,14 @@ export const createPayment = async ({
 };
 
 export const validPromoCode = async (
-  promoCode: string
+  promoCode: string,
+  planType?: "subscription" | "credit"
 ): Promise<ApiResponse<PromoCodeRes> | ApiErrorResponse> => {
   try {
-    const result = await api.post("/promo-codes/validate", { code: promoCode });
+    const result = await api.post("/promo-codes/validate", {
+      code: promoCode,
+      ...(planType ? { planType } : {}),
+    });
     return result.data;
   } catch (error) {
     const err = error as AxiosApiError;

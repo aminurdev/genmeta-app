@@ -284,7 +284,7 @@ export default function HomePage({ releaseInfo }: Props) {
 
   return (
     <div className="bg-background text-foreground">
-      <div className="mx-auto max-w-[1300px] md:border-x">
+      <div className="mx-auto max-w-325 md:border-x">
         {/* ------------------------------ Hero ------------------------------ */}
         <section className="relative overflow-hidden">
           <div
@@ -369,16 +369,16 @@ export default function HomePage({ releaseInfo }: Props) {
                 <Image
                   src="/Assets/app-light.png"
                   alt="GenMeta desktop app showing generated titles, descriptions and keywords"
-                  width={2000}
-                  height={1200}
+                  width={1366}
+                  height={768}
                   priority
                   className="h-auto w-full dark:hidden"
                 />
                 <Image
                   src="/Assets/app-dark.png"
                   alt="GenMeta desktop app showing generated titles, descriptions and keywords"
-                  width={2000}
-                  height={1200}
+                  width={1366}
+                  height={768}
                   priority
                   className="hidden h-auto w-full dark:block"
                 />
@@ -393,7 +393,7 @@ export default function HomePage({ releaseInfo }: Props) {
             <div className="border-b px-6 py-4 text-sm text-muted-foreground md:px-12">
               Formatted for major stock marketplaces
             </div>
-            <div className="relative flex overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+            <div className="relative flex overflow-hidden mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
               <div className="flex animate-[ticker_28s_linear_infinite] shrink-0">
                 {[...PLATFORMS, ...PLATFORMS].map((name, i) => (
                   <div
@@ -757,8 +757,8 @@ function Section({
 }) {
   return (
     <section id={id} className={cn("relative border-t", className)}>
-      <span aria-hidden className="lp-cross -left-[7px] -top-[7px] z-10 hidden md:block" />
-      <span aria-hidden className="lp-cross -right-[7px] -top-[7px] z-10 hidden md:block" />
+      <span aria-hidden className="lp-cross left-[-7px] top-[-7px] z-10 hidden md:block" />
+      <span aria-hidden className="lp-cross right-[-7px] top-[-7px] z-10 hidden md:block" />
       {children}
     </section>
   );
@@ -895,7 +895,7 @@ function BentoCell({
       {highlight && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-foreground/[0.03] to-transparent"
+          className="pointer-events-none absolute inset-0 bg-linear-to-br from-foreground/3 to-transparent"
         />
       )}
       <Icon
@@ -972,7 +972,7 @@ const FOOTER_LINKS: { heading: string; links: { href: string; label: string }[] 
 export const Footer = () => {
   return (
     <footer className="border-t bg-background">
-      <div className="mx-auto max-w-[1300px] px-6 py-14 md:border-x md:px-12">
+      <div className="mx-auto max-w-325 px-6 py-14 md:border-x md:px-12">
         <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-6">
           <div className="sm:col-span-2 md:col-span-2">
             <Link href="/" className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-80">
@@ -1046,7 +1046,7 @@ export const Footer = () => {
             &copy; {new Date().getFullYear()} GenMeta Technologies. All rights
             reserved.
           </p>
-          <div className="w-full max-w-[260px] opacity-80">
+          <div className="w-full max-w-65 opacity-80">
             <Image
               src="/Assets/Payment Gateway Dark.png"
               alt="Supported payment methods"

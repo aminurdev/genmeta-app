@@ -12,16 +12,19 @@ import { NavMain } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
 import { Logo } from "./Logo";
 import {
+  AlertTriangle,
+  Bell,
   CreditCard,
   LayoutDashboard,
   Package,
-  Palette,
   UserIcon,
   Users,
   Clock,
   Phone,
   Mail,
   Database,
+  KeyRound,
+  ShieldAlert,
 } from "lucide-react";
 import { User } from "@/services/auth-services";
 import { Separator } from "./ui/separator";
@@ -45,12 +48,7 @@ const userSidebarData = [
       {
         title: "Referral",
         url: "/dashboard/referral",
-        icon: Users, // Referral: using Users icon
-      },
-      {
-        title: "Appearance",
-        url: "/dashboard/appearance",
-        icon: Palette,
+        icon: Users,
       },
     ],
   },
@@ -107,7 +105,7 @@ const adminSidebarData = [
       {
         title: "Referral",
         url: "/admin/referral",
-        icon: Users, // Referral: using Users icon
+        icon: Users,
       },
       {
         title: "Payments",
@@ -120,14 +118,45 @@ const adminSidebarData = [
         icon: Package,
       },
       {
+        title: "Notifications",
+        url: "/admin/notifications",
+        icon: Bell,
+      },
+      {
+        title: "App Error Reports",
+        url: "/admin/errors",
+        icon: AlertTriangle,
+      },
+    ],
+  },
+  {
+    label: "Super Admin",
+    isForAdmin: true,
+    isForSuperAdmin: true,
+    items: [
+      {
+        title: "Super Admin",
+        url: "/admin/super-admin",
+        icon: ShieldAlert,
+        isForSuperAdmin: true,
+      },
+      {
         title: "Scheduler",
         url: "/admin/scheduler",
         icon: Clock,
+        isForSuperAdmin: true,
       },
       {
-        title: "Backup",
+        title: "Database Backup",
         url: "/admin/backup",
         icon: Database,
+        isForSuperAdmin: true,
+      },
+      {
+        title: "AI API Keys",
+        url: "/admin/ai-api",
+        icon: KeyRound,
+        isForSuperAdmin: true,
       },
     ],
   },
@@ -151,6 +180,8 @@ export type AppSidebarProps = {
 
 export function AppSidebar({ user, type }: AppSidebarProps) {
   const sidebarData = type === "admin" ? adminSidebarData : userSidebarData;
+  const isSuperAdmin = user?.role === "superAdmin";
+  const isAdmin = user?.role === "admin" || isSuperAdmin;
 
   return (
     <Sidebar collapsible="icon">
@@ -161,8 +192,24 @@ export function AppSidebar({ user, type }: AppSidebarProps) {
 
       <SidebarContent>
         {sidebarData.map((section) => {
-          const visibleItems = section.items.filter(() => {
-            return !section.isForAdmin || user?.role === "admin";
+          // If section is for superAdmin only, only show if user is superAdmin
+          if (
+            (section as { isForSuperAdmin?: boolean }).isForSuperAdmin &&
+            !isSuperAdmin
+          ) {
+            return null;
+          }
+
+          // If section is for admin only, only show if user is admin or superAdmin
+          if (section.isForAdmin && !isAdmin) {
+            return null;
+          }
+
+          const visibleItems = section.items.filter((item) => {
+            const itemIsForSuperAdmin = (item as { isForSuperAdmin?: boolean })
+              .isForSuperAdmin;
+            if (itemIsForSuperAdmin && !isSuperAdmin) return false;
+            return !section.isForAdmin || isAdmin;
           });
 
           if (visibleItems.length === 0) return null;

@@ -74,12 +74,12 @@ function SwitchLink({ mode }: { mode: "login" | "signup" | "reset" }) {
 export function AuthShell({ children, mode }: AuthShellProps) {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col justify-between">
-      <div className="mx-auto w-full max-w-[1300px] md:border-x border-border flex flex-col min-h-screen">
+      <div className="mx-auto w-full max-w-325 md:border-x border-border flex flex-col min-h-screen">
         {/* Header */}
         <header className="border-b border-border/60 py-3.5 px-6 md:px-12 flex items-center justify-between">
           <Link
             href="/"
-            className="flex items-center gap-2.5 transition-opacity hover:opacity-80 focus:outline-none"
+            className="flex items-center gap-2.5 transition-opacity hover:opacity-80 focus:outline-hidden"
             aria-label="GenMeta home"
           >
             <svg
@@ -158,7 +158,7 @@ export function AuthShell({ children, mode }: AuthShellProps) {
             aria-hidden
             className="lp-grid-bg pointer-events-none absolute inset-0 opacity-70"
           />
-          <div className="relative w-full max-w-[440px]">{children}</div>
+          <div className="relative w-full max-w-110">{children}</div>
         </main>
 
         {/* Footer */}

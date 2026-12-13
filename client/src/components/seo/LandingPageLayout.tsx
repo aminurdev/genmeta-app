@@ -89,7 +89,7 @@ export function LandingPageLayout({
         />
       )}
 
-      <div className="mx-auto max-w-[1300px] md:border-x">
+      <div className="mx-auto max-w-325 md:border-x">
         {/* Breadcrumb nav */}
         <div className="flex items-center justify-center gap-2 border-b px-6 py-3 text-xs text-muted-foreground md:px-12">
           <Link href="/" className="transition-colors hover:text-foreground">

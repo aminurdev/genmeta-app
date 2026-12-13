@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@/app/globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import QueryProvider from "@/components/providers/queryProvider";
 import {
@@ -109,6 +110,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
       suppressHydrationWarning
     >
@@ -133,7 +135,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="flex min-h-full flex-col bg-background font-sans">
+      <body
+        className="flex min-h-full flex-col bg-background font-sans"
+        suppressHydrationWarning
+      >
         <AnalyticsNoScript />
         <ThemeProvider
           attribute="class"
@@ -141,9 +146,11 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <QueryProvider>{children}</QueryProvider>
-          <PageViewTracker />
-          <Toaster richColors />
+          <TooltipProvider>
+            <QueryProvider>{children}</QueryProvider>
+            <PageViewTracker />
+            <Toaster richColors />
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

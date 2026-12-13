@@ -1,6 +1,10 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { format, formatDistanceToNow } from "date-fns";
+import { useQueryClient } from "@tanstack/react-query";
+import { QUERY_KEYS } from "@/services/constants";
 import { useProfileQuery } from "@/services/queries/dashboard";
 import {
   Card,
@@ -10,147 +14,401 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import {
-  Shield,
-  User,
   AlertCircle,
-  CheckCircle,
-  Clock,
-  AppWindowMac,
-  CreditCard,
+  ArrowUpRight,
+  CheckCircle2,
+  Infinity as InfinityIcon,
+  Laptop,
+  Layers,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  User as UserIcon,
+  Zap,
 } from "lucide-react";
-import { format } from "date-fns";
+import { toast } from "sonner";
 import { PasswordChangeForm } from "@/components/dashboard/password-change-form";
-import { PlanSwitcher } from "@/components/dashboard/plan-switcher";
-import Loading from "@/app/dashboard/loading";
+import { ProfileSkeleton } from "@/components/dashboard/profile-skeleton";
+import { ActiveSessions } from "@/components/dashboard/active-sessions";
 
-const Profile = () => {
-  const { data: profile, isLoading, isError, error } = useProfileQuery();
+function getInitials(name?: string): string {
+  if (!name) return "U";
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((n) => n[0])
+    .filter(Boolean)
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
 
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase();
-  };
+function formatDate(dateString?: string | null, fallback = "N/A"): string {
+  if (!dateString) return fallback;
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return format(date, "MMM d, yyyy");
+}
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return "N/A";
-    return format(new Date(dateString), "PPP");
-  };
+function formatRelativeDate(
+  dateString?: string | null,
+  fallback = "N/A"
+): string {
+  if (!dateString) return fallback;
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return formatDistanceToNow(date, { addSuffix: true });
+}
 
-  const formatCredit = (credit: number | null) => {
-    if (credit === null) {
-      return "Unlimited";
+export default function Profile() {
+  const queryClient = useQueryClient();
+  const {
+    data: profileRes,
+    isPending: isLoading,
+    isRefetching,
+    refetch,
+    isError,
+    error,
+  } = useProfileQuery();
+
+  const handleRefresh = async () => {
+    const [profileResult] = await Promise.all([
+      refetch(),
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.activeSessions }),
+    ]);
+
+    if (profileResult.isError || !profileResult.data?.success) {
+      toast.error(
+        (profileResult.data && !profileResult.data.success
+          ? profileResult.data.message
+          : null) ||
+        (profileResult.error as Error)?.message ||
+        "Failed to refresh profile"
+      );
+      return;
     }
-    return credit.toLocaleString();
+
+    toast.success("Profile refreshed");
   };
 
-  // Loading state
+  const handlePasswordUpdated = () => {
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.activeSessions });
+  };
+
   if (isLoading) {
-    return <Loading />;
+    return <ProfileSkeleton />;
   }
 
-  // Error state
-  if (isError || !profile?.success) {
+  if (isError || !profileRes?.success || !profileRes.data) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center p-4">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-destructive mb-2">
-            Failed to load profile
-          </h2>
-          <p className="text-muted-foreground">
-            {profile?.message ||
-              (error as Error)?.message ||
-              "An error occurred"}
-          </p>
-        </div>
+      <div className="flex flex-col items-center justify-center p-8 min-h-87.5 rounded-xl border border-dashed border-destructive/40 text-center">
+        <AlertCircle className="h-10 w-10 text-destructive mb-3" />
+        <h3 className="text-lg font-semibold text-foreground">
+          Failed to load profile
+        </h3>
+        <p className="text-sm text-muted-foreground mt-1 max-w-md">
+          {profileRes?.message ||
+            (error as Error)?.message ||
+            "An unexpected error occurred while loading your profile."}
+        </p>
+        <Button onClick={handleRefresh} variant="outline" className="mt-4 gap-2">
+          <RefreshCw className="h-4 w-4" />
+          Try Again
+        </Button>
       </div>
     );
   }
 
-  const { data } = profile;
-
-  // Safety check for data
-  if (!data) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center p-4">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-destructive mb-2">
-            No data available
-          </h2>
-          <p className="text-muted-foreground">Unable to load profile data</p>
-        </div>
-      </div>
-    );
-  }
-
-  const hasEmailProvider = data.loginProvider.includes("email");
+  const { user, appUser, security } = profileRes.data;
+  const planName = appUser?.plan?.name || "Free Tier";
+  const planType = appUser?.plan?.type || "free";
+  const isSubscription = planType === "subscription";
+  const credit = appUser?.credit ?? 0;
+  const isAccountRestricted = Boolean(
+    user.isDisabled || appUser?.isSuspended || (appUser && !appUser.isActive)
+  );
 
   return (
-    <div className="space-y-6 p-4 pt-0">
-      {/* Header */}
-      <div>
-        <h3 className="text-2xl font-bold tracking-tight">Profile</h3>
-        <p className="text-muted-foreground">
-          Manage your account settings and preferences
-        </p>
+    <div className="w-full space-y-6">
+      {/* 1. Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Account Profile
+            </h1>
+            <Badge variant="outline" className="capitalize text-xs font-medium">
+              {user.role || "user"}
+            </Badge>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Manage your personal information, subscription quota, active
+            sessions, and security.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefetching}
+            className="gap-2"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${isRefetching ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </Button>
+          <Button asChild size="sm" className="gap-2">
+            <Link href="/pricing">
+              <Sparkles className="h-4 w-4" />
+              Manage Plan
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Personal Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
-              Personal Information
-            </CardTitle>
-            <CardDescription>Your basic account information</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16">
-                <AvatarImage
-                  src={data.avatar || `https://avatar.vercel.sh/${data.email}`}
-                  alt={data.name}
-                />
-                <AvatarFallback className="text-lg">
-                  {getInitials(data.name)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1">
-                <h4 className="text-lg font-medium">{data.name}</h4>
-                <p className="text-sm text-muted-foreground">{data.email}</p>
-                <div className="flex items-center gap-2 mt-2">
-                  <Badge variant="outline" className="capitalize">
-                    {data.role}
-                  </Badge>
-                  {data.isVerified && (
-                    <Badge
-                      variant="secondary"
-                      className="flex items-center gap-1"
-                    >
-                      <CheckCircle className="h-3 w-3" />
-                      Verified
-                    </Badge>
-                  )}
-                </div>
-              </div>
+      {/* 2. Minimal Identity Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar className="h-10 w-10 border border-border shrink-0">
+            <AvatarImage
+              src={
+                user.avatar ||
+                `https://avatar.vercel.sh/${encodeURIComponent(user.email || "user")}`
+              }
+              alt={user.name || "User"}
+            />
+            <AvatarFallback className="text-sm font-semibold">
+              {getInitials(user.name)}
+            </AvatarFallback>
+          </Avatar>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold tracking-tight truncate">
+                {user.name || "GenMeta User"}
+              </h2>
+              {user.isDisabled ? (
+                <Badge variant="destructive" className="text-[11px] h-5">
+                  Disabled
+                </Badge>
+              ) : user.isVerified ? (
+                <Badge
+                  variant="outline"
+                  className="gap-1 text-emerald-600 border-emerald-500/25 bg-emerald-500/10 text-[11px] h-5"
+                >
+                  <CheckCircle2 className="h-3 w-3" />
+                  Verified
+                </Badge>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className="gap-1 text-amber-600 border-amber-500/25 bg-amber-500/10 text-[11px] h-5"
+                >
+                  <AlertCircle className="h-3 w-3" />
+                  Unverified
+                </Badge>
+              )}
             </div>
+            <p className="text-xs text-muted-foreground truncate">
+              {user.email}
+            </p>
+          </div>
+        </div>
 
-            <Separator />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground shrink-0">
+          <span>
+            Joined{" "}
+            <strong className="font-medium text-foreground">
+              {formatDate(user.createdAt)}
+            </strong>
+          </span>
+          <span>&middot;</span>
+          <span>
+            Last sign-in{" "}
+            <strong className="font-medium text-foreground">
+              {formatRelativeDate(security.lastLoginAt || user.lastLoginAt)}
+            </strong>
+          </span>
+          {user.referredBy && (
+            <>
+              <span>&middot;</span>
+              <span>
+                Ref:{" "}
+                <strong className="font-mono font-medium text-foreground">
+                  {user.referredBy}
+                </strong>
+              </span>
+            </>
+          )}
+        </div>
+      </div>
 
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Login Methods</span>
-                <div className="flex gap-1">
-                  {data.loginProvider.map((provider: string) => (
+      {/* 3. Four-Card Responsive Summary Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Card 1: Current Plan */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              Current Plan
+            </CardTitle>
+            <Sparkles className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold capitalize">{planName}</div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
+              <span>
+                {appUser?.remainingDays !== null &&
+                  appUser?.remainingDays !== undefined
+                  ? `${appUser.remainingDays} days remaining`
+                  : isSubscription
+                    ? "Active subscription"
+                    : "Permanent quota"}
+              </span>
+              <Link
+                href="/pricing"
+                className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"
+              >
+                Upgrade <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Card 2: Available Credits */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              Available Credits
+            </CardTitle>
+            <Zap className="h-4 w-4 text-amber-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold flex items-center gap-1.5">
+              {isSubscription || credit === null ? (
+                <span className="flex items-center gap-1.5 text-foreground">
+                  <InfinityIcon className="h-6 w-6 text-primary" />
+                  <span className="text-sm font-normal text-muted-foreground">
+                    Unlimited
+                  </span>
+                </span>
+              ) : (
+                credit.toLocaleString()
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              {isSubscription
+                ? "Full subscription access"
+                : planType === "free"
+                  ? "Daily free quota"
+                  : "Pay-as-you-go balance"}
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Card 3: Total Generates */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              Total Generates
+            </CardTitle>
+            <Layers className="h-4 w-4 text-indigo-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {(appUser?.totalProcess ?? 0).toLocaleString()}
+            </div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
+              <span>Desktop license</span>
+              {appUser?.isSuspended || (appUser && !appUser.isActive) ? (
+                <Badge
+                  variant="destructive"
+                  className="text-[11px] capitalize"
+                >
+                  {appUser.isSuspended ? "Suspended" : "Inactive"}
+                </Badge>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className="text-emerald-600 border-emerald-500/25 bg-emerald-500/10 text-[11px] capitalize"
+                >
+                  {appUser?.status || "active"}
+                </Badge>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Card 4: Devices & Sessions */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              Devices & Sessions
+            </CardTitle>
+            <Laptop className="h-4 w-4 text-emerald-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-mono">
+              {appUser?.devicesCount ?? 0} / {appUser?.maxDevices ?? 2}
+            </div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
+              <span>{security.activeSessionsCount} active web sessions</span>
+              <Link
+                href="/dashboard"
+                className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"
+              >
+                Devices <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 4. Full-Width 12-Column Responsive Details + Security Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left Column */}
+        <div className="xl:col-span-5 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                <UserIcon className="h-4 w-4 text-primary" />
+                Account & Plan Details
+              </CardTitle>
+              <CardDescription>
+                Summary of your web account and desktop license state.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">Email Address</span>
+                <span className="font-medium text-right break-all">
+                  {user.email}
+                </span>
+              </div>
+              <Separator />
+
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">Account Role</span>
+                <Badge variant="outline" className="capitalize">
+                  {user.role || "user"}
+                </Badge>
+              </div>
+              <Separator />
+
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">Login Methods</span>
+                <div className="flex flex-wrap justify-end gap-1">
+                  {user.loginProvider.map((provider) => (
                     <Badge
                       key={provider}
-                      variant="outline"
+                      variant="secondary"
                       className="text-xs capitalize"
                     >
                       {provider}
@@ -158,133 +416,75 @@ const Profile = () => {
                   ))}
                 </div>
               </div>
+              <Separator />
 
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Account Status</span>
-                <div className="flex items-center gap-1">
-                  {data.isDisabled ? (
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">Account Status</span>
+                <div className="flex items-center gap-1.5">
+                  {isAccountRestricted ? (
                     <>
-                      <AlertCircle className="h-4 w-4 text-destructive" />
-                      <Badge variant="destructive">Disabled</Badge>
+                      <ShieldAlert className="h-4 w-4 text-destructive" />
+                      <Badge variant="destructive">
+                        {user.isDisabled
+                          ? "Disabled"
+                          : appUser?.isSuspended
+                            ? "Suspended"
+                            : "Inactive"}
+                      </Badge>
                     </>
                   ) : (
                     <>
-                      <CheckCircle className="h-4 w-4 text-green-500" />
-                      <Badge variant="default">Active</Badge>
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      <Badge
+                        variant="outline"
+                        className="text-emerald-600 border-emerald-500/25 bg-emerald-500/10"
+                      >
+                        Active
+                      </Badge>
                     </>
                   )}
                 </div>
               </div>
+              <Separator />
 
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Member Since</span>
-                <span className="text-sm">{formatDate(data.createdAt)}</span>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">Plan Expiration</span>
+                <span className="font-medium">
+                  {appUser?.expiresAt
+                    ? formatDate(appUser.expiresAt)
+                    : "No expiration"}
+                </span>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-        {/* API Key Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <AppWindowMac className="h-5 w-5" />
-              App Information
-            </CardTitle>
-            <CardDescription>Your app access and usage details</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {data.appKey ? (
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Plan Type</span>
-                  <Badge variant="outline" className="capitalize">
-                    {data.appKey.plan.type} ({data.appKey.plan.name})
-                  </Badge>
-                </div>
+              <Separator />
 
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Status</span>
-                  <div className="flex items-center gap-1">
-                    {data.appKey.isActive ? (
-                      <>
-                        <div className="h-2 w-2 rounded-full bg-green-500" />
-                        <Badge variant="default" className="capitalize">
-                          {data.appKey.status}
-                        </Badge>
-                      </>
-                    ) : (
-                      <>
-                        <div className="h-2 w-2 rounded-full bg-red-500" />
-                        <Badge variant="destructive">Inactive</Badge>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Total Processes</span>
-                  <span className="text-sm font-medium">
-                    {data.appKey.totalProcess.toLocaleString()}
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">Desktop Devices</span>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  <span>
+                    {appUser?.devicesCount ?? 0} / {appUser?.maxDevices ?? 2}{" "}
+                    connected
                   </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">API Credits</span>
-                  <Badge variant="secondary">
-                    {formatCredit(data.appKey.credit)}
-                  </Badge>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Expires At</span>
-                  <div className="flex items-center gap-1">
-                    <Clock className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-sm">
-                      {formatDate(data.appKey.expiresAt)}
-                    </span>
-                  </div>
-                </div>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-            ) : (
-              <div className="text-sm text-muted-foreground">
-                This account has not registered an app yet.
-              </div>
-            )}
-          </CardContent>
-        </Card>
-        {/* Plan Management Section */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5" />
-              Plan Management
-            </CardTitle>
-            <CardDescription>Manage your plan and billing</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PlanSwitcher />
-          </CardContent>
-        </Card>{" "}
-        {/* Security Section - Only show if user has email login */}
-        {hasEmailProvider && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Shield className="h-5 w-5" />
-                Security
-              </CardTitle>
-              <CardDescription>
-                Manage your account security settings
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <PasswordChangeForm />
             </CardContent>
           </Card>
-        )}
+
+          <PasswordChangeForm
+            hasPassword={security.hasPassword}
+            passwordChangedAt={security.passwordChangedAt}
+            onPasswordUpdated={handlePasswordUpdated}
+          />
+        </div>
+
+        {/* Right Column */}
+        <div className="xl:col-span-7">
+          <ActiveSessions />
+        </div>
       </div>
     </div>
   );
-};
-
-export default Profile;
+}

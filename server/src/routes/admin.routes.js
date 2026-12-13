@@ -9,8 +9,26 @@ import {
   getReferralByUserId,
   getUserStats,
   updateWithdrawal,
+  getPendingWithdrawalNotifications,
+  getSuperAdminSystemOverview,
+  getAdminList,
+  updateUserRole,
+  toggleUserStatus,
 } from "../controllers/admin.controller.js";
-import { authenticateAndVerifyAdmin } from "../middlewares/auth.middleware.js";
+import {
+  bulkUpdateAdminProcessErrorStatus,
+  getAdminProcessErrors,
+  updateAdminProcessErrorStatus,
+} from "../controllers/adminError.controller.js";
+import {
+  authenticateAndVerifyAdmin,
+  authenticateAndVerifySuperAdmin,
+} from "../middlewares/auth.middleware.js";
+import { validate } from "../middlewares/validate.middleware.js";
+import {
+  bulkUpdateProcessErrorStatusSchema,
+  updateProcessErrorStatusSchema,
+} from "../validations/index.js";
 
 const router = express.Router();
 
@@ -26,7 +44,11 @@ router.get(
   authenticateAndVerifyAdmin,
   getPaymentsHistory
 );
-router.get("/paymentHistory/download", downloadPaymentsHistory);
+router.get(
+  "/paymentHistory/download",
+  authenticateAndVerifyAdmin,
+  downloadPaymentsHistory
+);
 
 router.get("/referral", authenticateAndVerifyAdmin, getAllReferrals);
 router.get(
@@ -40,5 +62,33 @@ router.patch(
   authenticateAndVerifyAdmin,
   updateWithdrawal
 );
+
+// Admin notification endpoints
+router.get(
+  "/notifications/referral-withdrawals",
+  authenticateAndVerifyAdmin,
+  getPendingWithdrawalNotifications
+);
+
+// App processing error logs (Admin & SuperAdmin)
+router.get("/errors", authenticateAndVerifyAdmin, getAdminProcessErrors);
+router.patch(
+  "/errors/bulk-status",
+  authenticateAndVerifyAdmin,
+  validate(bulkUpdateProcessErrorStatusSchema),
+  bulkUpdateAdminProcessErrorStatus
+);
+router.patch(
+  "/errors/:errorLogId/status",
+  authenticateAndVerifyAdmin,
+  validate(updateProcessErrorStatusSchema),
+  updateAdminProcessErrorStatus
+);
+
+// SuperAdmin exclusive endpoints
+router.get("/super-admin/overview", authenticateAndVerifySuperAdmin, getSuperAdminSystemOverview);
+router.get("/super-admin/admins", authenticateAndVerifySuperAdmin, getAdminList);
+router.patch("/super-admin/update-role", authenticateAndVerifySuperAdmin, updateUserRole);
+router.patch("/super-admin/toggle-status", authenticateAndVerifySuperAdmin, toggleUserStatus);
 
 export default router;

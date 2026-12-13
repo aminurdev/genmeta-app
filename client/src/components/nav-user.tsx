@@ -19,6 +19,7 @@ import {
 } from "./ui/tooltip";
 import { useSidebar } from "./ui/sidebar";
 import { logout } from "@/services/auth-services";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useRouter } from "next/navigation";
 import { User } from "@/types/user";
 import { cn } from "@/lib/utils";
@@ -31,13 +32,14 @@ interface Props {
 
 export function NavUser({ user }: Props) {
   const router = useRouter();
+  const { setUser: setAuthUser } = useAuth();
   const { state, isMobile } = useSidebar();
   const [isHovered, setIsHovered] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const isCollapsed = state === "collapsed";
-  const userName = user?.name || "User";
-  const userEmail = user?.email || "user@example.com";
+  const userName = user?.name || "Error";
+  const userEmail = user?.email || "Error";
   const userInitials = userName
     .split(" ")
     .map((n) => n[0])
@@ -48,7 +50,9 @@ export function NavUser({ user }: Props) {
   const handleLogout = async () => {
     const result = await logout();
     if (result.success) {
+      setAuthUser(null);
       router.push("/login");
+      router.refresh();
     } else {
       console.error(result.message);
     }
@@ -83,7 +87,7 @@ export function NavUser({ user }: Props) {
                       )}
                     >
                       <AvatarImage
-                        src={user?.avatar || "/user/placeholder.svg"}
+                        src={user?.avatar || undefined} alt={user?.name || "User"}
                       />
                       <AvatarFallback className="bg-primary/10 text-primary font-semibold">
                         {userInitials}
@@ -114,15 +118,6 @@ export function NavUser({ user }: Props) {
                     >
                       <UserIcon className="h-4 w-4" />
                       Profile
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href="/dashboard/appearance"
-                      className="flex items-center gap-2 cursor-pointer"
-                    >
-                      <Settings className="h-4 w-4" />
-                      Settings
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -168,7 +163,7 @@ export function NavUser({ user }: Props) {
             variant="ghost"
             className={cn(
               "w-full h-auto p-3 justify-start transition-all duration-300 ease-in-out",
-              "hover:bg-muted/50 hover:scale-[1.02] hover:shadow-sm",
+              "hover:bg-muted/50 hover:scale-[1.02] hover:shadow-xs",
               isDropdownOpen && "bg-muted/50 scale-[1.01]",
               isMobile && "rounded-lg"
             )}
@@ -180,7 +175,7 @@ export function NavUser({ user }: Props) {
                   isHovered && "scale-110 ring-2 ring-primary/20"
                 )}
               >
-                <AvatarImage src={user?.avatar || "/user/placeholder.svg"} />
+                <AvatarImage src={user?.avatar || undefined} alt={user?.name || "User"} />
                 <AvatarFallback className="bg-primary/10 text-primary font-semibold">
                   {userInitials}
                 </AvatarFallback>
@@ -234,15 +229,6 @@ export function NavUser({ user }: Props) {
             >
               <UserIcon className="h-4 w-4" />
               Profile
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link
-              href="/dashboard/appearance"
-              className="flex items-center gap-2 cursor-pointer"
-            >
-              <Settings className="h-4 w-4" />
-              Settings
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />

@@ -42,7 +42,7 @@ export default async function DownloadPage() {
 
   return (
     <div className="bg-background text-foreground">
-      <div className="mx-auto max-w-[1300px] md:border-x">
+      <div className="mx-auto max-w-325 md:border-x">
         {/* Hero Section */}
         <section className="relative overflow-hidden">
           <div
@@ -107,11 +107,11 @@ export default async function DownloadPage() {
         <section className="relative border-t overflow-hidden">
           <span
             aria-hidden
-            className="lp-cross -left-[7px] -top-[7px] z-10 hidden md:block"
+            className="lp-cross left-[-7px] top-[-7px] z-10 hidden md:block"
           />
           <span
             aria-hidden
-            className="lp-cross -right-[7px] -top-[7px] z-10 hidden md:block"
+            className="lp-cross right-[-7px] top-[-7px] z-10 hidden md:block"
           />
           <div
             aria-hidden

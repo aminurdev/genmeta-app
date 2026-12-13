@@ -1,11 +1,7 @@
-import { jwtDecode } from "jwt-decode";
 import { FieldValues } from "react-hook-form";
-import {
-  deleteTokens,
-  getAccessToken,
-  getTokenFromCookie,
-  setTokens,
-} from "@/lib/cookies";
+import { deleteTokens, getClientCookie } from "@/lib/cookies";
+import { hasServerAuthCookies } from "@/lib/cookies-server";
+import { SESSION_HINT_COOKIE_NAME } from "@/lib/auth-constants";
 import { ENV } from "@/lib/env";
 import { api } from "./api-client";
 import {
@@ -14,99 +10,71 @@ import {
   AxiosApiError,
   AxiosApiResponse,
 } from "@/types";
-import {
+import type {
+  ActiveSessionsResponse,
+  AuthUser,
+  CurrentUserResponse,
   LoginResponse,
-  RefreshAccessTokenResponse,
-  OtpResponse,
-  TempTokenResponse,
+  RegisterResponse,
+  RequestResetResponse,
+  ResendVerificationResponse,
+  SessionInfo,
+  VerifyGoogleResponse,
+  VerifyOtpResponse,
 } from "@/types/auth";
 
-export interface User {
-  userId: string;
-  name: string;
-  email: string;
-  role: "user" | "admin";
-  iat: number;
-  exp: number;
-}
+export type User = AuthUser;
 
 export const getBaseApi = async () => {
   return ENV.apiBaseUrl;
 };
 
+const formatApiError = (error: unknown, defaultMsg: string): ApiErrorResponse => {
+  const err = error as AxiosApiError;
+  return (
+    err.response?.data ?? {
+      success: false,
+      statusCode: err.response?.status ?? 500,
+      message: err.response?.data?.message || err.message || defaultMsg,
+    }
+  );
+};
+
 export const registerUser = async (
   userData: FieldValues,
-  referral: string | null
-): Promise<ApiResponse<OtpResponse> | ApiErrorResponse> => {
+  referral: string | null = null
+): Promise<ApiResponse<RegisterResponse> | ApiErrorResponse> => {
   try {
-    if (referral) userData.referralCode = referral;
-
-    const result = await api.post("/users/register", userData);
-
+    const payload = referral ? { ...userData, referralCode: referral } : userData;
+    const result = await api.post("/users/register", payload);
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Registration failed");
   }
 };
 
 export const resendVerificationEmail = async (
   email: string
-): Promise<ApiResponse<OtpResponse> | ApiErrorResponse> => {
+): Promise<ApiResponse<ResendVerificationResponse> | ApiErrorResponse> => {
   try {
-    const result = await api.post("/users/resend-verification-email", {
-      email,
-    });
-
+    const result = await api.post("/users/resend-verification-email", { email });
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Failed to resend verification email");
   }
 };
 
 export const verifyEmail = async (
-  otpToken: string,
-  otp: string
+  payload: { email: string; otp: string } | { token: string }
 ): Promise<ApiResponse<LoginResponse> | ApiErrorResponse> => {
   try {
     const result: AxiosApiResponse<LoginResponse> = await api.post(
       "/users/verify-email",
-      {
-        otpToken,
-        otp,
-      }
+      payload
     );
-
-    if (result.data.success) {
-      const accessToken = result.data.data?.user.accessToken;
-      const refreshToken = result.data.data?.user.refreshToken;
-      if (accessToken && refreshToken)
-        await setTokens(accessToken, refreshToken);
-    }
-
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Verification failed");
   }
 };
 
@@ -118,271 +86,191 @@ export const loginUser = async (
       "/users/login",
       userData
     );
-
-    if (result.data.success) {
-      const accessToken = result.data.data?.user.accessToken;
-      const refreshToken = result.data.data?.user.refreshToken;
-      if (accessToken && refreshToken)
-        await setTokens(accessToken, refreshToken);
-    }
-
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Login failed");
   }
 };
 
 export const verifyGoogleToken = async (
-  token: string,
-  referral: string | null
-): Promise<ApiResponse<LoginResponse> | ApiErrorResponse> => {
+  code: string,
+  referral: string | null = null
+): Promise<ApiResponse<VerifyGoogleResponse> | ApiErrorResponse> => {
   try {
-    const result: AxiosApiResponse<LoginResponse> = await api.post(
+    const result: AxiosApiResponse<VerifyGoogleResponse> = await api.post(
       "/users/verify-google",
       {
-        token,
+        code,
         referralCode: referral,
       }
     );
-
-    if (result.data.success) {
-      const accessToken = result.data.data?.user.accessToken;
-      const refreshToken = result.data.data?.user.refreshToken;
-      if (accessToken && refreshToken) {
-        await setTokens(accessToken, refreshToken);
-      }
-    }
-
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Google verification failed");
   }
 };
 
 export const refreshAccessToken = async (): Promise<
-  ApiResponse<RefreshAccessTokenResponse> | ApiErrorResponse
+  ApiResponse<LoginResponse> | ApiErrorResponse
 > => {
   try {
-    const refreshToken = await getTokenFromCookie("refreshToken");
-
-    if (!refreshToken) {
-      return {
-        success: false,
-        statusCode: 401,
-        message: "No refresh token found",
-      };
-    }
-
-    const result: AxiosApiResponse<RefreshAccessTokenResponse> = await api.post(
+    const result: AxiosApiResponse<LoginResponse> = await api.post(
       "/users/refresh-token",
-      {
-        refreshToken,
-      }
+      {}
     );
-
-    if (result.data.success) {
-      const accessToken = result.data.data?.accessToken;
-      const refreshToken = result.data.data?.refreshToken;
-      if (accessToken && refreshToken) {
-        await setTokens(accessToken, refreshToken);
-      }
-    }
-
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Token refresh failed");
   }
 };
 
-const getAccessTokenOrRefreshAccessToken = async () => {
-  let accessToken = await getTokenFromCookie("accessToken");
-
-  if (!accessToken) {
-    // No access token found, try to refresh
-    const refreshResult = await refreshAccessToken();
-
-    if (refreshResult.success) {
-      accessToken = refreshResult.data?.accessToken || null;
-    } else {
-      return null;
-    }
-  } else {
-    // Check if token is expired
-    const isTokenExpired = (token: string): boolean => {
-      try {
-        const decoded = jwtDecode<User>(token);
-        const currentTime = Date.now() / 1000;
-        return decoded.exp < currentTime;
-      } catch {
-        return true;
-      }
-    };
-
-    if (isTokenExpired(accessToken)) {
-      const refreshResult = await refreshAccessToken();
-
-      if (refreshResult.success) {
-        accessToken = refreshResult.data?.accessToken || null;
-      } else {
+export const getCurrentUser = async (
+  force: boolean = false
+): Promise<User | null> => {
+  try {
+    if (typeof window === "undefined") {
+      const hasCookies = await hasServerAuthCookies();
+      if (!hasCookies) {
         return null;
       }
+    } else if (!force && getClientCookie(SESSION_HINT_COOKIE_NAME) !== "1") {
+      return null;
     }
-  }
 
-  return accessToken;
-};
-
-export const getCurrentUser = async () => {
-  const accessToken = await getAccessToken();
-
-  if (!accessToken) {
-    return null;
-  }
-
-  try {
-    const decodedData = jwtDecode<User>(accessToken);
-    return decodedData;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (error: any) {
-    console.log(error.message);
+    const result: AxiosApiResponse<CurrentUserResponse> = await api.get(
+      "/users/me"
+    );
+    return result.data?.data?.user || null;
+  } catch {
     return null;
   }
 };
 
-export const getCurrentUserWithRefresh = async () => {
-  const accessToken = await getAccessTokenOrRefreshAccessToken();
-
-  if (!accessToken) {
-    return null;
-  }
-
-  try {
-    const decodedData = jwtDecode<User>(accessToken);
-    return decodedData;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (error: any) {
-    console.log(error.message);
-    return null;
-  }
-};
+export const getCurrentUserWithRefresh = getCurrentUser;
 
 export const logout = async () => {
   try {
+    try {
+      await api.post("/users/logout", {});
+    } catch {
+      // Non-blocking if server logout fails
+    }
     await deleteTokens();
-    return { success: true, message: "SuccessFully logout." };
+    return { success: true, message: "Successfully logged out." };
   } catch (error) {
     console.error("Error during logout:", error);
-    return { success: false, message: "An unexpected error occurred." };
+    return {
+      success: false,
+      message: "An unexpected error occurred during logout.",
+    };
+  }
+};
+
+export const logoutAllSessions = async (): Promise<
+  ApiResponse<null> | ApiErrorResponse
+> => {
+  try {
+    const result = await api.post("/users/logout-all", {});
+    await deleteTokens();
+    return result.data;
+  } catch (error) {
+    return formatApiError(error, "Failed to sign out from all devices");
+  }
+};
+
+export const getActiveSessions = async (): Promise<
+  ApiResponse<ActiveSessionsResponse> | ApiErrorResponse
+> => {
+  try {
+    const result: AxiosApiResponse<ActiveSessionsResponse> = await api.get(
+      "/users/sessions"
+    );
+    return result.data;
+  } catch (error) {
+    return formatApiError(error, "Failed to load active sessions");
+  }
+};
+
+export const revokeSession = async (
+  sessionId: string
+): Promise<
+  ApiResponse<{ sessionId: string; revokedCurrent: boolean }> | ApiErrorResponse
+> => {
+  try {
+    const result = await api.delete(`/users/sessions/${sessionId}`);
+    if (result.data?.data?.revokedCurrent) {
+      await deleteTokens();
+    }
+    return result.data;
+  } catch (error) {
+    return formatApiError(error, "Failed to revoke session");
   }
 };
 
 export const requestPasswordReset = async (
   email: string
-): Promise<ApiResponse<OtpResponse> | ApiErrorResponse> => {
+): Promise<ApiResponse<RequestResetResponse> | ApiErrorResponse> => {
   try {
-    const result = await api.post("/users/request-password-reset", {
-      email,
-    });
+    const result = await api.post("/users/request-password-reset", { email });
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Failed to request password reset");
   }
 };
 
 export const verifyOTP = async (
-  otp: string,
-  otpToken: string
-): Promise<ApiResponse<TempTokenResponse> | ApiErrorResponse> => {
+  email: string,
+  otp: string
+): Promise<ApiResponse<VerifyOtpResponse> | ApiErrorResponse> => {
   try {
-    const result = await api.post("/users/verify-otp", {
-      otp,
-      otpToken,
-    });
+    const result = await api.post("/users/verify-otp", { email, otp });
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "OTP verification failed");
   }
 };
 
 export const resetPassword = async (
   newPassword: string,
   confirmNewPassword: string,
-  tempToken: string
+  resetToken: string
 ): Promise<ApiResponse<null> | ApiErrorResponse> => {
   try {
     const result = await api.post("/users/reset-password", {
       newPassword,
       confirmNewPassword,
-      tempToken,
+      resetToken,
     });
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Failed to reset password");
   }
 };
 
 export const changePassword = async (
-  currentPassword: string,
+  currentPassword: string | undefined,
   newPassword: string,
   confirmPassword: string
 ): Promise<ApiResponse<null> | ApiErrorResponse> => {
   try {
-    const result = await api.patch("/users/change-password", {
-      currentPassword,
+    const payload: {
+      currentPassword?: string;
+      newPassword: string;
+      confirmPassword: string;
+    } = {
       newPassword,
       confirmPassword,
-    });
+    };
+
+    if (currentPassword && currentPassword.trim().length > 0) {
+      payload.currentPassword = currentPassword;
+    }
+
+    const result = await api.patch("/users/change-password", payload);
     return result.data;
   } catch (error) {
-    const err = error as AxiosApiError;
-    return (
-      err.response?.data ?? {
-        success: false,
-        statusCode: err.response?.status ?? 500,
-        message: err.message || "Unexpected error occurred",
-      }
-    );
+    return formatApiError(error, "Failed to change password");
   }
 };
+
+export type { SessionInfo };

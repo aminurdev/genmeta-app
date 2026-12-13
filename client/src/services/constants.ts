@@ -1,15 +1,33 @@
+import type {
+  GetAdminPaymentTransactionsParams,
+  GetAdminProcessErrorsParams,
+  GetAllReferralsParams,
+  GetPaymentsHistoryParams,
+  GetPricingPlansParams,
+  GetPromoCodesParams,
+} from "@/types/admin";
+
 export const QUERY_KEYS = {
   overview: ["dashboard", "overview"],
   profile: ["dashboard", "profile"],
+  activeSessions: ["dashboard", "activeSessions"],
   referralDetails: ["dashboard", "referralDetails"],
 
   adminOverview: ["admin", "overview"],
   usersStats: ["users", "stats"],
+  deviceSettings: ["admin", "users", "deviceSettings"],
   allUsers: (queryParams: string) => ["users", "all", queryParams],
+  appUserDetails: (userId: string) => ["admin", "users", "details", userId],
   paymentsHistory: (params: GetPaymentsHistoryParams) => [
     "admin",
     "paymentHistory",
     "list",
+    params,
+  ],
+  adminPaymentTransactions: (params?: GetAdminPaymentTransactionsParams) => [
+    "admin",
+    "payments",
+    "transactions",
     params,
   ],
   downloadPayments: (queryParams?: string) => [
@@ -18,32 +36,65 @@ export const QUERY_KEYS = {
     "download",
     queryParams ?? "",
   ],
-  allReferral: (params?: {
-    page?: number;
-    limit?: number;
-    search?: string;
-  }) => ["admin", "referral", "all", params],
+  allReferral: (params?: GetAllReferralsParams) => [
+    "admin",
+    "referral",
+    "all",
+    params,
+  ],
   referralByUser: (userId: string) => ["admin", "referral", "user", userId],
-  pricingPlans: (params?: {
-    isActive?: boolean;
-    type?: "subscription" | "credit";
-    page?: number;
-    limit?: number;
-    sortBy?: string;
-    sortOrder?: "asc" | "desc";
-  }) => ["admin", "pricing", "plans", params],
-  promoCodes: (params?: {
-    active?: boolean;
-    appliesTo?: "subscription" | "credit" | "both";
-  }) => ["admin", "promo", "codes", params],
+  pricingPlans: (params?: GetPricingPlansParams) => [
+    "admin",
+    "pricing",
+    "plans",
+    params,
+  ],
+  promoCodes: (params?: GetPromoCodesParams) => [
+    "admin",
+    "promo",
+    "codes",
+    params,
+  ],
   schedulerStatus: ["admin", "scheduler", "status"],
   maintenanceStats: ["admin", "scheduler", "stats"],
 
   allPricing: ["pricing", "all"],
+  superAdminOverview: ["admin", "superAdmin", "overview"],
+  superAdminStaff: ["admin", "superAdmin", "staff"],
+  superAdminAiKeys: ["admin", "superAdmin", "aiKeys"],
+  adminWithdrawalNotifications: ["admin", "notifications", "withdrawals"],
+  adminProcessErrors: (params?: GetAdminProcessErrorsParams) => [
+    "admin",
+    "errors",
+    "list",
+    params ?? {},
+  ],
+
+  notificationsAll: ["notifications"],
+  notifications: (params?: Record<string, unknown>) => [
+    "notifications",
+    "list",
+    params ?? {},
+  ],
+  notificationsUnreadCount: (scope: string) => [
+    "notifications",
+    "unread-count",
+    scope,
+  ],
+  notificationPreferences: (scope: string = "user") => [
+    "notifications",
+    "preferences",
+    scope,
+  ],
+  adminBroadcasts: (page?: number) => [
+    "notifications",
+    "admin",
+    "broadcasts",
+    page ?? 1,
+  ],
 } as const;
 
 export const MUTATION_KEYS = {
   login: "login",
   logout: "logout",
 } as const;
-import type { GetPaymentsHistoryParams } from "@/types/admin";
