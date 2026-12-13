@@ -4,10 +4,12 @@ import type {
   AiApiKeyRecord,
   CreateAiApiKeyPayload,
   StaffListResponse,
+  SuperAdminEmailSettings,
   SuperAdminOverview,
   ToggleStatusResponse,
   UpdateAiApiKeyPayload,
   UpdateRoleResponse,
+  UpdateSuperAdminEmailSettingsPayload,
 } from "@/types/admin";
 
 function toSuperAdminApiError(
@@ -92,6 +94,34 @@ export const toggleUserStatus = async (
     return result.data;
   } catch (error) {
     return toSuperAdminApiError(error, "Failed to update account status");
+  }
+};
+
+export const getSuperAdminEmailSettings = async (): Promise<
+  ApiResponse<SuperAdminEmailSettings> | ApiErrorResponse
+> => {
+  try {
+    const result = await api.get("/admin/super-admin/email-settings");
+    return result.data;
+  } catch (error) {
+    return toSuperAdminApiError(
+      error,
+      "Failed to load email notification settings"
+    );
+  }
+};
+
+export const updateSuperAdminEmailSettings = async (
+  payload: UpdateSuperAdminEmailSettingsPayload
+): Promise<ApiResponse<SuperAdminEmailSettings> | ApiErrorResponse> => {
+  try {
+    const result = await api.patch("/admin/super-admin/email-settings", payload);
+    return result.data;
+  } catch (error) {
+    return toSuperAdminApiError(
+      error,
+      "Failed to update email notification settings"
+    );
   }
 };
 

@@ -2774,6 +2774,7 @@ export const getSuperAdminSystemOverview = asyncHandler(async (req, res) => {
     activeSessions,
     latestBackupDoc,
     aiApiDocs,
+    emailNotificationSettings,
   ] = await Promise.all([
     User.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]),
     User.countDocuments({ isDisabled: true }),
@@ -2783,6 +2784,7 @@ export const getSuperAdminSystemOverview = asyncHandler(async (req, res) => {
     Session.countDocuments({ revokedAt: null, expiresAt: { $gt: now } }),
     BackupLog.findOne().sort({ timestamp: -1 }).lean().catch(() => null),
     AiAPI.find().sort({ isActive: -1, updatedAt: -1 }).lean().catch(() => []),
+    SystemSettings.getEmailNotificationSettings({ forceRefresh: refreshed }),
   ]);
 
   const roleMap = { user: 0, admin: 0, superAdmin: 0 };
@@ -2864,6 +2866,20 @@ export const getSuperAdminSystemOverview = asyncHandler(async (req, res) => {
         inactiveKeys: aiApiDocs.filter((k) => !k.isActive).length,
         primaryKeyName: aiApiDocs.find((k) => k.isActive)?.name || null,
         lastUpdatedAt: aiApiDocs[0]?.updatedAt || null,
+      },
+      emailNotifications: {
+        enabled: Boolean(emailNotificationSettings?.enabled),
+        paymentConfirmationEmail: Boolean(
+          emailNotificationSettings?.paymentConfirmationEmail
+        ),
+        broadcasts: Boolean(emailNotificationSettings?.broadcasts),
+        enabledCategoriesCount: Object.values(
+          emailNotificationSettings?.categories || {}
+        ).filter(Boolean).length,
+        totalCategoriesCount: Object.keys(
+          emailNotificationSettings?.categories || {}
+        ).length,
+        updatedAt: emailNotificationSettings?.updatedAt || null,
       },
     },
     meta: {
@@ -3144,4 +3160,55 @@ export const getPendingWithdrawalNotifications = asyncHandler(async (req, res) =
     count: pendingUsers.length,
     notifications: pendingUsers,
   }).send(res);
+});
+
+/**
+ * @desc Get global email notification settings (SuperAdmin only)
+ * @route GET /api/v1/admin/super-admin/email-settings
+ */
+export const getSuperAdminEmailSettings = asyncHandler(async (_req, res) => {
+  setSuperAdminNoStoreHeaders(res);
+  const settings = await SystemSettings.getEmailNotificationSettings({
+    forceRefresh: true,
+  });
+
+  return new ApiResponse(
+    200,
+    true,
+    "Email notification settings retrieved successfully",
+    {
+      ...settings,
+      updatedAt: settings.updatedAt
+        ? new Date(settings.updatedAt).toISOString()
+        : null,
+      updatedBy: settings.updatedBy ? settings.updatedBy.toString() : null,
+    }
+  ).send(res);
+});
+
+/**
+ * @desc Update global email notification settings (SuperAdmin only)
+ * @route PATCH /api/v1/admin/super-admin/email-settings
+ */
+export const updateSuperAdminEmailSettings = asyncHandler(async (req, res) => {
+  setSuperAdminNoStoreHeaders(res);
+  const updated = await SystemSettings.updateEmailNotificationSettings(
+    req.body || {},
+    req.user?._id
+  );
+
+  return new ApiResponse(
+    200,
+    true,
+    updated.enabled
+      ? "Email notification settings updated"
+      : "Email notifications disabled globally",
+    {
+      ...updated,
+      updatedAt: updated.updatedAt
+        ? new Date(updated.updatedAt).toISOString()
+        : null,
+      updatedBy: updated.updatedBy ? updated.updatedBy.toString() : null,
+    }
+  ).send(res);
 });

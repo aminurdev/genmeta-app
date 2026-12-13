@@ -62,6 +62,7 @@ export const QUERY_KEYS = {
   superAdminOverview: ["admin", "superAdmin", "overview"],
   superAdminStaff: ["admin", "superAdmin", "staff"],
   superAdminAiKeys: ["admin", "superAdmin", "aiKeys"],
+  superAdminEmailSettings: ["admin", "superAdmin", "emailSettings"],
   adminWithdrawalNotifications: ["admin", "notifications", "withdrawals"],
   adminProcessErrors: (params?: GetAdminProcessErrorsParams) => [
     "admin",
