@@ -1213,7 +1213,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
       category: NOTIFICATION_CATEGORIES.SECURITY,
       priority: NOTIFICATION_PRIORITIES.HIGH,
       forceDeliver: true,
-      sendEmail: true,
+      sendEmail: false,
       title: "Password Reset Completed",
       message:
         "Your GenMeta password was reset and all active sessions were signed out. If you did not authorize this reset, contact support immediately.",
