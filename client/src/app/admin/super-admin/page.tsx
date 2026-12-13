@@ -12,6 +12,7 @@ import {
   Database,
   Filter,
   KeyRound,
+  Mail,
   MoreVertical,
   Package,
   RefreshCw,
@@ -32,6 +33,7 @@ import {
   SuperAdminDashboardSkeleton,
   SuperAdminStaffRowsSkeleton,
 } from "@/components/admin/super-admin-skeleton";
+import { SuperAdminEmailSettingsDialog } from "@/components/admin/super-admin-email-settings-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -152,6 +154,7 @@ export default function SuperAdminPage() {
 
   // Promote / Add Admin dialog
   const [promoteDialogOpen, setPromoteDialogOpen] = useState(false);
+  const [emailSettingsOpen, setEmailSettingsOpen] = useState(false);
   const [promoteIdentifier, setPromoteIdentifier] = useState("");
   const [promoteRole, setPromoteRole] = useState<"admin" | "superAdmin">(
     "admin"
@@ -348,6 +351,7 @@ export default function SuperAdminPage() {
   const schedulerService = overview?.services?.scheduler;
   const backupService = overview?.services?.backup;
   const aiApiService = overview?.services?.aiApi;
+  const emailNotificationsService = overview?.services?.emailNotifications;
 
   const renderStaffActionsMenu = (member: StaffAccount) => {
     const isSelf = currentUser?.userId === member._id;
@@ -813,6 +817,44 @@ export default function SuperAdminPage() {
               </div>
               <ArrowUpRight className="h-4 w-4 text-muted-foreground shrink-0" />
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setEmailSettingsOpen(true)}
+              className="w-full text-left flex items-center justify-between gap-3 rounded-lg border p-3 hover:bg-muted/50 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Mail className="h-4 w-4 text-primary shrink-0" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">
+                      Email Notifications
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "text-[11px]",
+                        emailNotificationsService?.enabled !== false
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400"
+                      )}
+                    >
+                      {emailNotificationsService?.enabled !== false
+                        ? "Enabled"
+                        : "Disabled"}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    {emailNotificationsService
+                      ? emailNotificationsService.enabled
+                        ? `${emailNotificationsService.enabledCategoriesCount}/${emailNotificationsService.totalCategoriesCount} categories · Receipts ${emailNotificationsService.paymentConfirmationEmail ? "on" : "off"}`
+                        : `Notification emails paused · Receipts ${emailNotificationsService.paymentConfirmationEmail ? "on" : "off"}`
+                      : "Control outgoing notification & receipt emails"}
+                  </p>
+                </div>
+              </div>
+              <ArrowUpRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            </button>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <Link
@@ -1284,6 +1326,12 @@ export default function SuperAdminPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Email Notification Controls Dialog */}
+      <SuperAdminEmailSettingsDialog
+        open={emailSettingsOpen}
+        onOpenChange={setEmailSettingsOpen}
+      />
     </div>
   );
 }

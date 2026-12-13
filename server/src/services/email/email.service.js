@@ -1,5 +1,7 @@
+import mongoose from "mongoose";
 import { Resend } from "resend";
 import config from "../../config/index.js";
+import { SystemSettings } from "../../models/systemSettings.model.js";
 
 const resend = new Resend(config.resend_api_key);
 
@@ -141,6 +143,13 @@ export const sendPaymentConfirmationEmail = async ({
 }) => {
   if (!email) return;
 
+  if (mongoose.connection.readyState === 1) {
+    const allowed = await SystemSettings.isPaymentConfirmationEmailEnabled();
+    if (!allowed) {
+      return { sent: false, skipped: true, reason: "disabled_by_super_admin" };
+    }
+  }
+
   const safeName = escapeHtml(name || "there");
   const safeInvoice = escapeHtml(invoiceNumber || "");
   const safeTrxId = escapeHtml(trxId || "");
@@ -279,6 +288,15 @@ export const sendNotificationEmail = async ({
 }) => {
   if (!email) {
     return { sent: false, skipped: true };
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    const allowed = await SystemSettings.isNotificationEmailEnabled({
+      category,
+    });
+    if (!allowed) {
+      return { sent: false, skipped: true, reason: "disabled_by_super_admin" };
+    }
   }
 
   const baseUrl = config.cors_origin.replace(/\/+$/, "");

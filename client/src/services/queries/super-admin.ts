@@ -8,14 +8,20 @@ import {
   deleteAiApiKey,
   getAdminList,
   getAiApiKeys,
+  getSuperAdminEmailSettings,
   getSuperAdminOverview,
   toggleUserStatus,
   updateAiApiKey,
+  updateSuperAdminEmailSettings,
   updateUserRole,
   type ToggleStatusPayload,
   type UpdateRolePayload,
 } from "@/services/super-admin";
-import type { CreateAiApiKeyPayload, UpdateAiApiKeyPayload } from "@/types/admin";
+import type {
+  CreateAiApiKeyPayload,
+  UpdateAiApiKeyPayload,
+  UpdateSuperAdminEmailSettingsPayload,
+} from "@/types/admin";
 
 export function useSuperAdminOverviewQuery() {
   return useQuery({
@@ -48,6 +54,41 @@ export function useAiApiKeysQuery() {
     gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: 1,
+  });
+}
+
+export function useSuperAdminEmailSettingsQuery(enabled = true) {
+  return useQuery({
+    queryKey: QUERY_KEYS.superAdminEmailSettings,
+    queryFn: () => getSuperAdminEmailSettings(),
+    enabled,
+    staleTime: 30 * 1000,
+    gcTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+}
+
+export function useUpdateSuperAdminEmailSettingsMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateSuperAdminEmailSettingsPayload) =>
+      updateSuperAdminEmailSettings(payload),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.setQueryData(QUERY_KEYS.superAdminEmailSettings, res);
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.superAdminOverview,
+        });
+        toast.success(res.message || "Email notification settings updated");
+      } else {
+        toast.error(res.message || "Failed to update email settings");
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to update email settings");
+    },
   });
 }
 

@@ -536,3 +536,23 @@ export const bulkUpdateProcessErrorStatusSchema = z
       });
     }
   });
+
+// === SUPER ADMIN EMAIL NOTIFICATION SETTINGS SCHEMA ===
+export const updateEmailNotificationSettingsSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    paymentConfirmationEmail: z.boolean().optional(),
+    broadcasts: z.boolean().optional(),
+    categories: z
+      .object({
+        billing: z.boolean().optional(),
+        plan: z.boolean().optional(),
+        referral: z.boolean().optional(),
+        security: z.boolean().optional(),
+        system: z.boolean().optional(),
+        announcement: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();

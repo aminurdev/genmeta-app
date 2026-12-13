@@ -12,6 +12,8 @@ import {
   updateWithdrawal,
   getPendingWithdrawalNotifications,
   getSuperAdminSystemOverview,
+  getSuperAdminEmailSettings,
+  updateSuperAdminEmailSettings,
   getAdminList,
   updateUserRole,
   toggleUserStatus,
@@ -29,6 +31,7 @@ import { validate } from "../middlewares/validate.middleware.js";
 import {
   bulkUpdateProcessErrorStatusSchema,
   paymentIdParamSchema,
+  updateEmailNotificationSettingsSchema,
   updateProcessErrorStatusSchema,
 } from "../validations/index.js";
 
@@ -98,5 +101,16 @@ router.get("/super-admin/overview", authenticateAndVerifySuperAdmin, getSuperAdm
 router.get("/super-admin/admins", authenticateAndVerifySuperAdmin, getAdminList);
 router.patch("/super-admin/update-role", authenticateAndVerifySuperAdmin, updateUserRole);
 router.patch("/super-admin/toggle-status", authenticateAndVerifySuperAdmin, toggleUserStatus);
+router.get(
+  "/super-admin/email-settings",
+  authenticateAndVerifySuperAdmin,
+  getSuperAdminEmailSettings
+);
+router.patch(
+  "/super-admin/email-settings",
+  authenticateAndVerifySuperAdmin,
+  validate(updateEmailNotificationSettingsSchema),
+  updateSuperAdminEmailSettings
+);
 
 export default router;

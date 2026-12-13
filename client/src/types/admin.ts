@@ -1049,11 +1049,43 @@ export interface SuperAdminOverview {
       primaryKeyName: string | null;
       lastUpdatedAt: string | null;
     };
+    emailNotifications?: {
+      enabled: boolean;
+      paymentConfirmationEmail: boolean;
+      broadcasts: boolean;
+      enabledCategoriesCount: number;
+      totalCategoriesCount: number;
+      updatedAt: string | null;
+    };
   };
   meta?: {
     generatedAt: string;
     refreshed?: boolean;
   };
+}
+
+export type EmailNotificationCategoryKey =
+  | "billing"
+  | "plan"
+  | "referral"
+  | "security"
+  | "system"
+  | "announcement";
+
+export interface SuperAdminEmailSettings {
+  enabled: boolean;
+  paymentConfirmationEmail: boolean;
+  broadcasts: boolean;
+  categories: Record<EmailNotificationCategoryKey, boolean>;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface UpdateSuperAdminEmailSettingsPayload {
+  enabled?: boolean;
+  paymentConfirmationEmail?: boolean;
+  broadcasts?: boolean;
+  categories?: Partial<Record<EmailNotificationCategoryKey, boolean>>;
 }
 
 export interface StaffAccount {

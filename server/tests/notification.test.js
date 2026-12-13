@@ -23,7 +23,12 @@ const { NotificationStreamHub } = await import(
 const {
   updateNotificationPreferencesSchema,
   broadcastNotificationSchema,
+  updateEmailNotificationSettingsSchema,
 } = await import("../src/validations/index.js");
+
+const { evaluateNotificationEmailAllowed } = await import(
+  "../src/models/systemSettings.model.js"
+);
 
 const {
   NOTIFICATION_AUDIENCES,
@@ -51,6 +56,7 @@ function makeInMemoryNotificationEnv({
   users = [],
   appUsers = [],
   preferences = [],
+  isEmailEnabledFn = undefined,
 } = {}) {
   const notifStore = [];
   const prefStore = [...preferences];
@@ -319,6 +325,7 @@ function makeInMemoryNotificationEnv({
     AppUserModel,
     streamHub,
     sendEmailFn,
+    ...(isEmailEnabledFn ? { isEmailEnabledFn } : {}),
   });
 
   return {
@@ -802,4 +809,107 @@ test("Role-strict category filtering isolates System alerts to SuperAdmins in ad
   });
   assert.equal(superList.notifications.length, 1);
   assert.equal(superList.notifications[0].category, "system");
+});
+
+test("SuperAdmin email notification toggles gate notifyUser and sendBroadcast while keeping in-app delivery", async () => {
+  assert.equal(
+    evaluateNotificationEmailAllowed({ enabled: false }, { category: "plan" }),
+    false
+  );
+  assert.equal(
+    evaluateNotificationEmailAllowed(
+      { enabled: true, categories: { plan: false } },
+      { category: "plan" }
+    ),
+    false
+  );
+  assert.equal(
+    evaluateNotificationEmailAllowed(
+      { enabled: true, categories: { plan: false, security: true } },
+      { category: "security" }
+    ),
+    true
+  );
+  assert.equal(
+    evaluateNotificationEmailAllowed(
+      { enabled: true, broadcasts: false },
+      { category: "announcement", isBroadcast: true }
+    ),
+    false
+  );
+
+  assert.equal(
+    updateEmailNotificationSettingsSchema.safeParse({
+      enabled: false,
+      paymentConfirmationEmail: true,
+      broadcasts: false,
+      categories: { plan: false, security: true },
+    }).success,
+    true
+  );
+  assert.equal(
+    updateEmailNotificationSettingsSchema.safeParse({
+      enabled: "yes",
+    }).success,
+    false
+  );
+  assert.equal(
+    updateEmailNotificationSettingsSchema.safeParse({
+      unknownFlag: true,
+    }).success,
+    false
+  );
+
+  const userId = new mongoose.Types.ObjectId();
+  const adminId = new mongoose.Types.ObjectId();
+  const env = makeInMemoryNotificationEnv({
+    users: [
+      {
+        _id: userId,
+        name: "User",
+        email: "user@example.com",
+        role: USER_ROLES.USER,
+        isDisabled: false,
+        isVerified: true,
+      },
+      {
+        _id: adminId,
+        name: "Admin",
+        email: "admin@genmeta.app",
+        role: USER_ROLES.SUPER_ADMIN,
+        isDisabled: false,
+        isVerified: true,
+      },
+    ],
+    isEmailEnabledFn: async () => false,
+  });
+
+  const directRes = await env.service.notifyUser({
+    recipientId: userId,
+    recipientEmail: "user@example.com",
+    recipientName: "User",
+    type: "security.account_disabled",
+    category: NOTIFICATION_CATEGORIES.SECURITY,
+    priority: NOTIFICATION_PRIORITIES.URGENT,
+    forceDeliver: true,
+    sendEmail: true,
+    title: "Account Disabled",
+    message: "Your account was disabled.",
+  });
+  assert.equal(directRes.delivered, true);
+  assert.equal(env.notifStore.length, 1);
+
+  const broadcastRes = await env.service.sendBroadcast({
+    title: "System Update",
+    message: "All systems updated.",
+    category: NOTIFICATION_CATEGORIES.ANNOUNCEMENT,
+    priority: NOTIFICATION_PRIORITIES.NORMAL,
+    target: NOTIFICATION_BROADCAST_TARGETS.ALL_USERS,
+    sendEmail: true,
+    createdBy: adminId,
+  });
+  assert.equal(broadcastRes.stats.deliveredCount, 2);
+
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(env.sentEmails.length, 0);
 });

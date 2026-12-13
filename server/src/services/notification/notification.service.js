@@ -13,6 +13,7 @@ import { NotificationPreference } from "../../models/notificationPreference.mode
 import { NotificationBroadcast } from "../../models/notificationBroadcast.model.js";
 import { User } from "../../models/user.model.js";
 import { AppUser } from "../../models/appUser.model.js";
+import { SystemSettings } from "../../models/systemSettings.model.js";
 import { sendNotificationEmail } from "../email/email.service.js";
 import { notificationStreamHub } from "./notificationStream.service.js";
 
@@ -240,6 +241,15 @@ export function createNotificationService(overrides = {}) {
     AppUserModel: overrides.AppUserModel || AppUser,
     streamHub: overrides.streamHub || notificationStreamHub,
     sendEmailFn: overrides.sendEmailFn || sendNotificationEmail,
+    isEmailEnabledFn:
+      overrides.isEmailEnabledFn ||
+      (async ({ category, isBroadcast = false } = {}) => {
+        if (mongoose.connection.readyState !== 1) return true;
+        return SystemSettings.isNotificationEmailEnabled({
+          category,
+          isBroadcast,
+        });
+      }),
     nowFn: overrides.nowFn || (() => new Date()),
     isDbReady:
       overrides.isDbReady ||
@@ -493,9 +503,19 @@ export function createNotificationService(overrides = {}) {
     const inAppAllowed = forceDeliver
       ? true
       : Boolean(prefs.channels.inApp && catPref.inApp !== false);
-    const emailAllowed = forceDeliver
+    const userEmailAllowed = forceDeliver
       ? true
       : Boolean(prefs.channels.email && catPref.email !== false);
+    const globalEmailAllowed =
+      sendEmail && userEmailAllowed
+        ? Boolean(
+            await deps.isEmailEnabledFn({
+              category: safeCategory,
+              isBroadcast: false,
+            })
+          )
+        : false;
+    const emailAllowed = userEmailAllowed && globalEmailAllowed;
 
     if (!inAppAllowed && !(sendEmail && emailAllowed)) {
       return {
@@ -1170,6 +1190,16 @@ export function createNotificationService(overrides = {}) {
         ? NOTIFICATION_AUDIENCES.ADMIN
         : NOTIFICATION_AUDIENCES.USER;
 
+    const globalBroadcastEmailAllowed = sendEmail
+      ? Boolean(
+          await deps.isEmailEnabledFn({
+            category,
+            isBroadcast: true,
+          })
+        )
+      : false;
+    const effectiveSendEmail = Boolean(sendEmail && globalBroadcastEmailAllowed);
+
     const broadcast = await deps.NotificationBroadcastModel.create({
       title: String(title).trim().slice(0, 160),
       message: String(message).trim().slice(0, 1000),
@@ -1182,7 +1212,7 @@ export function createNotificationService(overrides = {}) {
           : [],
       actionUrl: safeUrl,
       actionLabel: actionLabel ? String(actionLabel).trim().slice(0, 60) : null,
-      sendEmail: Boolean(sendEmail),
+      sendEmail: effectiveSendEmail,
       expiresAt: resolvedExpiresAt,
       createdBy,
       stats: {
@@ -1236,7 +1266,7 @@ export function createNotificationService(overrides = {}) {
         });
       }
 
-      if (sendEmail && emailAllowed && recipient.email) {
+      if (effectiveSendEmail && emailAllowed && recipient.email) {
         emailRecipients.push(recipient);
       }
     }
@@ -1293,7 +1323,7 @@ export function createNotificationService(overrides = {}) {
       }
     }
 
-    if (sendEmail && emailRecipients.length > 0) {
+    if (effectiveSendEmail && emailRecipients.length > 0) {
       Promise.resolve().then(() =>
         dispatchBroadcastEmailsInBatches({
           broadcastId: broadcast._id,
