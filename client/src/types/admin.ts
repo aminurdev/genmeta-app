@@ -221,6 +221,23 @@ export interface UpdateAllUsersDeviceLimitResponse {
   updatedAt: string;
 }
 
+export interface UpdateUserDeviceLimitPayload {
+  appUserId?: string;
+  userId?: string;
+  username?: string;
+  maxDevices: number;
+  trimExcessDevices?: boolean;
+}
+
+export interface UpdateUserDeviceLimitResponse {
+  appUser: Partial<AppUsers>;
+  previousMaxDevices: number;
+  maxDevices: number;
+  devices: AdminDesktopDevice[];
+  allowedDevices: string[];
+  removedDevicesCount: number;
+}
+
 export interface AppUsers {
   _id: string;
   userId: string;

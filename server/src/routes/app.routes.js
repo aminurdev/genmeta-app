@@ -12,6 +12,7 @@ import {
   getGlobalDeviceSettings,
   resetAllUsersDevices,
   updateAllUsersDeviceLimit,
+  updateUserDeviceLimit,
   getUserDetailsByAppUser,
   addCredits,
   processAppUsage,
@@ -26,6 +27,7 @@ import {
   resetDeviceSchema,
   resetAllUsersDevicesSchema,
   updateAllUsersDeviceLimitSchema,
+  updateUserDeviceLimitSchema,
 } from "../validations/index.js";
 
 const router = express.Router();
@@ -49,6 +51,12 @@ router.put(
   authenticateAndVerifyAdmin,
   validate(updateAllUsersDeviceLimitSchema),
   updateAllUsersDeviceLimit
+);
+router.put(
+  "/appuser/user-device-limit",
+  authenticateAndVerifyAdmin,
+  validate(updateUserDeviceLimitSchema),
+  updateUserDeviceLimit
 );
 router.put("/appuser/update-status", authenticateAndVerifyAdmin, validate(updateAppUserStatusSchema), updateAppUserStatus);
 router.put("/appuser/add-credits", authenticateAndVerifyAdmin, validate(addCreditsSchema), addCredits);
@@ -80,6 +88,12 @@ router.put(
   authenticateAndVerifyAdmin,
   validate(updateAllUsersDeviceLimitSchema),
   updateAllUsersDeviceLimit
+);
+router.put(
+  "/user-device-limit",
+  authenticateAndVerifyAdmin,
+  validate(updateUserDeviceLimitSchema),
+  updateUserDeviceLimit
 );
 router.put("/update-status", authenticateAndVerifyAdmin, validate(updateAppUserStatusSchema), updateAppUserStatus);
 router.put("/add-credits", authenticateAndVerifyAdmin, validate(addCreditsSchema), addCredits);

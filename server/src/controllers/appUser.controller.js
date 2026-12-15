@@ -930,10 +930,10 @@ export const updateAppUser = asyncHandler(async (req, res) => {
   }
 
   const hasPlanUpdate = Boolean(selectedPricing || plan);
+  const hasQuotaOrPlanUpdate =
+    hasPlanUpdate || expiryDays !== undefined || credit !== undefined;
   if (
-    !hasPlanUpdate &&
-    expiryDays === undefined &&
-    credit === undefined &&
+    !hasQuotaOrPlanUpdate &&
     maxDevices === undefined &&
     !reactivate
   ) {
@@ -992,66 +992,68 @@ export const updateAppUser = asyncHandler(async (req, res) => {
     });
   }
 
-  if (targetPlanType === PLAN_TYPES.FREE) {
-    appDoc.expiresAt = undefined;
-    appDoc.credit = credit !== undefined ? Math.max(0, parseInt(credit, 10) || 0) : 5;
-    appDoc.lastCreditRefresh = today;
-    if (!appDoc.dailyProcess) appDoc.dailyProcess = new Map();
-    if (!appDoc.monthlyProcess) appDoc.monthlyProcess = new Map();
-    if (!appDoc.dailyProcess.has(today)) appDoc.dailyProcess.set(today, 0);
-    if (!appDoc.monthlyProcess.has(currentMonth)) {
-      appDoc.monthlyProcess.set(currentMonth, 0);
-    }
-  } else if (targetPlanType === PLAN_TYPES.SUBSCRIPTION) {
-    appDoc.credit = Infinity;
-    const days =
-      expiryDays !== undefined
-        ? Number(expiryDays)
-        : selectedPricing?.planDuration;
-
-    if (days !== undefined && Number(days) > 0) {
-      const canExtend =
-        upgradeMode === "extend" &&
-        previousPlanType === PLAN_TYPES.SUBSCRIPTION &&
-        appDoc.expiresAt &&
-        new Date(appDoc.expiresAt) > now;
-      const baseDate = canExtend ? new Date(appDoc.expiresAt) : now;
-      appDoc.expiresAt = computeFutureExpiry(days, baseDate);
-    } else if (!appDoc.expiresAt || new Date(appDoc.expiresAt) <= now) {
-      appDoc.expiresAt = computeFutureExpiry(30, now);
-    }
-  } else if (targetPlanType === PLAN_TYPES.CREDIT) {
-    const resolvedCreditAmount =
-      credit !== undefined
-        ? Math.max(0, parseInt(credit, 10) || 0)
-        : selectedPricing?.credit;
-
-    if (resolvedCreditAmount !== undefined) {
-      if (upgradeMode === "extend" && previousPlanType === PLAN_TYPES.CREDIT) {
-        const currentFinite = Number.isFinite(appDoc.credit) ? appDoc.credit : 0;
-        appDoc.credit = currentFinite + resolvedCreditAmount;
-      } else {
-        appDoc.credit = resolvedCreditAmount;
+  if (hasQuotaOrPlanUpdate) {
+    if (targetPlanType === PLAN_TYPES.FREE) {
+      appDoc.expiresAt = undefined;
+      appDoc.credit = credit !== undefined ? Math.max(0, parseInt(credit, 10) || 0) : 5;
+      appDoc.lastCreditRefresh = today;
+      if (!appDoc.dailyProcess) appDoc.dailyProcess = new Map();
+      if (!appDoc.monthlyProcess) appDoc.monthlyProcess = new Map();
+      if (!appDoc.dailyProcess.has(today)) appDoc.dailyProcess.set(today, 0);
+      if (!appDoc.monthlyProcess.has(currentMonth)) {
+        appDoc.monthlyProcess.set(currentMonth, 0);
       }
-    } else if (!Number.isFinite(appDoc.credit)) {
-      appDoc.credit = 100;
-    }
+    } else if (targetPlanType === PLAN_TYPES.SUBSCRIPTION) {
+      appDoc.credit = Infinity;
+      const days =
+        expiryDays !== undefined
+          ? Number(expiryDays)
+          : selectedPricing?.planDuration;
 
-    const days =
-      expiryDays !== undefined
-        ? Number(expiryDays)
-        : selectedPricing?.planDuration;
-    if (days !== undefined) {
-      if (Number(days) <= 0) {
-        appDoc.expiresAt = undefined;
-      } else {
+      if (days !== undefined && Number(days) > 0) {
         const canExtend =
           upgradeMode === "extend" &&
-          previousPlanType === PLAN_TYPES.CREDIT &&
+          previousPlanType === PLAN_TYPES.SUBSCRIPTION &&
           appDoc.expiresAt &&
           new Date(appDoc.expiresAt) > now;
         const baseDate = canExtend ? new Date(appDoc.expiresAt) : now;
         appDoc.expiresAt = computeFutureExpiry(days, baseDate);
+      } else if (!appDoc.expiresAt || new Date(appDoc.expiresAt) <= now) {
+        appDoc.expiresAt = computeFutureExpiry(30, now);
+      }
+    } else if (targetPlanType === PLAN_TYPES.CREDIT) {
+      const resolvedCreditAmount =
+        credit !== undefined
+          ? Math.max(0, parseInt(credit, 10) || 0)
+          : selectedPricing?.credit;
+
+      if (resolvedCreditAmount !== undefined) {
+        if (upgradeMode === "extend" && previousPlanType === PLAN_TYPES.CREDIT) {
+          const currentFinite = Number.isFinite(appDoc.credit) ? appDoc.credit : 0;
+          appDoc.credit = currentFinite + resolvedCreditAmount;
+        } else {
+          appDoc.credit = resolvedCreditAmount;
+        }
+      } else if (!Number.isFinite(appDoc.credit)) {
+        appDoc.credit = 100;
+      }
+
+      const days =
+        expiryDays !== undefined
+          ? Number(expiryDays)
+          : selectedPricing?.planDuration;
+      if (days !== undefined) {
+        if (Number(days) <= 0) {
+          appDoc.expiresAt = undefined;
+        } else {
+          const canExtend =
+            upgradeMode === "extend" &&
+            previousPlanType === PLAN_TYPES.CREDIT &&
+            appDoc.expiresAt &&
+            new Date(appDoc.expiresAt) > now;
+          const baseDate = canExtend ? new Date(appDoc.expiresAt) : now;
+          appDoc.expiresAt = computeFutureExpiry(days, baseDate);
+        }
       }
     }
   }
@@ -1092,7 +1094,7 @@ export const updateAppUser = asyncHandler(async (req, res) => {
     }
   }
 
-  if (appDoc.userId) {
+  if (appDoc.userId && hasQuotaOrPlanUpdate) {
     notificationService
       .notifyUser({
         recipientId: appDoc.userId,
@@ -1467,6 +1469,109 @@ export const updateAllUsersDeviceLimit = asyncHandler(async (req, res) => {
       trimmedUsersCount,
       removedDevicesCount,
       updatedAt: (updatedSettings?.lastDeviceLimitUpdatedAt || new Date()).toISOString(),
+    }
+  ).send(res);
+});
+
+/**
+ * SET device limit (1-20) for a SINGLE App User without modifying their plan, expiry, or credits (Admin)
+ */
+export const updateUserDeviceLimit = asyncHandler(async (req, res) => {
+  const {
+    appUserId,
+    userId,
+    username,
+    key,
+    maxDevices: rawMaxDevices,
+    trimExcessDevices = false,
+  } = req.body || {};
+
+  if (!appUserId && !userId && !username && !key) {
+    throw new ApiError(400, "userId, appUserId, or username is required.");
+  }
+
+  const parsedMaxDevices = Number(rawMaxDevices);
+  if (
+    !Number.isInteger(parsedMaxDevices) ||
+    parsedMaxDevices < 1 ||
+    parsedMaxDevices > 20
+  ) {
+    throw new ApiError(400, "Device limit must be a whole number between 1 and 20.");
+  }
+
+  const appDoc = await resolveAdminAppUser(
+    { appUserId, userId, username, key },
+    { createIfMissing: true }
+  );
+
+  if (!appDoc) {
+    throw new ApiError(404, "App user not found.");
+  }
+
+  const previousMaxDevices = appDoc.maxDevices || 2;
+  appDoc.maxDevices = parsedMaxDevices;
+
+  let removedDevicesCount = 0;
+  if (trimExcessDevices) {
+    appDoc.syncDevicesList();
+    if (appDoc.devices.length > parsedMaxDevices) {
+      const { devices, allowedDevices, removedCount } = trimDevicesToLimit(
+        appDoc.devices,
+        parsedMaxDevices
+      );
+      if (removedCount > 0) {
+        appDoc.devices = devices;
+        appDoc.allowedDevices = allowedDevices;
+        removedDevicesCount = removedCount;
+      }
+    }
+  }
+
+  await appDoc.save();
+
+  if (
+    appDoc.userId &&
+    (previousMaxDevices !== parsedMaxDevices || removedDevicesCount > 0)
+  ) {
+    const trimmedSuffix =
+      removedDevicesCount > 0
+        ? ` ${removedDevicesCount} excess device${removedDevicesCount === 1 ? " was" : "s were"} unlinked.`
+        : "";
+    notificationService
+      .notifyUser({
+        recipientId: appDoc.userId,
+        type: "security.device_limit_updated",
+        category: NOTIFICATION_CATEGORIES.SECURITY,
+        priority: NOTIFICATION_PRIORITIES.NORMAL,
+        title: "Desktop Device Limit Updated",
+        message: `Your maximum allowed desktop devices was updated to ${parsedMaxDevices} device${parsedMaxDevices === 1 ? "" : "s"} by an administrator.${trimmedSuffix}`,
+        actionUrl: "/dashboard",
+        actionLabel: "Manage Devices",
+        metadata: {
+          previousMaxDevices,
+          maxDevices: parsedMaxDevices,
+          removedDevicesCount,
+        },
+      })
+      .catch(() => {});
+  }
+
+  const trimmedNote =
+    removedDevicesCount > 0
+      ? ` Trimmed ${removedDevicesCount} excess device${removedDevicesCount === 1 ? "" : "s"}.`
+      : "";
+
+  return new ApiResponse(
+    200,
+    true,
+    `Device limit updated to ${parsedMaxDevices} device${parsedMaxDevices === 1 ? "" : "s"}.${trimmedNote}`,
+    {
+      appUser: serializeAppUserSummary(appDoc),
+      previousMaxDevices,
+      maxDevices: appDoc.maxDevices,
+      devices: appDoc.getFormattedDevices(),
+      allowedDevices: appDoc.allowedDevices,
+      removedDevicesCount,
     }
   ).send(res);
 });

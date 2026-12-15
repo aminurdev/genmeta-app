@@ -32,6 +32,7 @@ import {
   getGlobalDeviceSettings,
   resetAllUsersDevices,
   updateAllUsersDeviceLimit,
+  updateUserDeviceLimit,
   updateUserStats,
   addCredits,
   createPricingPlan,
@@ -60,6 +61,7 @@ import type {
   GetPromoCodesParams,
   ResetAllUsersDevicesPayload,
   UpdateAllUsersDeviceLimitPayload,
+  UpdateUserDeviceLimitPayload,
   UpdateAppUserPayload,
   UpdateProcessErrorStatusPayload,
   UpdateWithdrawalPayload,
@@ -265,6 +267,23 @@ export function useUpdateAllUsersDeviceLimitMutation() {
   return useMutation({
     mutationFn: (payload: UpdateAllUsersDeviceLimitPayload) =>
       updateAllUsersDeviceLimit(payload),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: ["users"] });
+        queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
+      }
+    },
+  });
+}
+
+export function useUpdateUserDeviceLimitMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateUserDeviceLimitPayload) =>
+      updateUserDeviceLimit(payload),
     onSuccess: (res) => {
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ["users"] });

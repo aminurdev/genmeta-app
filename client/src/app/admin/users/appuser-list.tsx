@@ -40,6 +40,10 @@ import {
   UpgradePlanDialog,
   type UpgradePlanTargetUser,
 } from "@/components/admin/users/upgrade-plan-dialog";
+import {
+  UpdateDeviceLimitDialog,
+  type DeviceLimitTargetUser,
+} from "@/components/admin/users/update-device-limit-dialog";
 import PaginationView from "@/components/pagination-view";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -266,6 +270,8 @@ export default function AppUserList({
   // Modal & Action States
   const [upgradeTarget, setUpgradeTarget] =
     useState<UpgradePlanTargetUser | null>(null);
+  const [deviceLimitTarget, setDeviceLimitTarget] =
+    useState<DeviceLimitTargetUser | null>(null);
   const [creditTarget, setCreditTarget] = useState<AppUsers | null>(null);
   const [creditAmount, setCreditAmount] = useState("100");
   const [deleteTarget, setDeleteTarget] = useState<AppUsers | null>(null);
@@ -483,10 +489,20 @@ export default function AppUserList({
       email: appUser.email,
       status: appUser.status,
       isActive: appUser.isActive,
-      maxDevices: appUser.maxDevices,
       credit: appUser.credit,
       expiresAt: appUser.expiresAt,
       plan: appUser.plan,
+    });
+  };
+
+  const openDeviceLimitForUser = (appUser: AppUsers) => {
+    setDeviceLimitTarget({
+      userId: appUser.userId || appUser._id,
+      username: appUser.username || appUser.email || "",
+      name: appUser.name,
+      email: appUser.email,
+      maxDevices: appUser.maxDevices ?? 2,
+      devicesCount: appUser.devicesCount ?? appUser.allowedDevices?.length ?? 0,
     });
   };
 
@@ -835,6 +851,17 @@ export default function AppUserList({
                               <span className="sr-only">Upgrade plan</span>
                             </Button>
 
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => openDeviceLimitForUser(appUser)}
+                              title="Change device limit"
+                            >
+                              <Laptop className="h-4 w-4" />
+                              <span className="sr-only">Change device limit</span>
+                            </Button>
+
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button
@@ -858,6 +885,12 @@ export default function AppUserList({
                                 >
                                   <Edit className="mr-2 h-4 w-4" />
                                   Upgrade / Change Plan
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => openDeviceLimitForUser(appUser)}
+                                >
+                                  <Laptop className="mr-2 h-4 w-4" />
+                                  Change Device Limit
                                 </DropdownMenuItem>
 
                                 {hasAppProfile &&
@@ -1064,6 +1097,12 @@ export default function AppUserList({
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem
+                            onClick={() => openDeviceLimitForUser(appUser)}
+                          >
+                            <Laptop className="mr-2 h-4 w-4" />
+                            Change Device Limit
+                          </DropdownMenuItem>
                           {hasAppProfile &&
                             appUser.plan?.type !== "subscription" && (
                               <DropdownMenuItem
@@ -1184,6 +1223,15 @@ export default function AppUserList({
           if (!open) setUpgradeTarget(null);
         }}
         user={upgradeTarget}
+      />
+
+      {/* Reusable Per-User Device Limit Modal */}
+      <UpdateDeviceLimitDialog
+        open={Boolean(deviceLimitTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeviceLimitTarget(null);
+        }}
+        user={deviceLimitTarget}
       />
 
       {/* Add Credits Modal */}

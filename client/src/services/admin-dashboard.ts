@@ -12,6 +12,8 @@ import {
   ResetAllUsersDevicesResponse,
   UpdateAllUsersDeviceLimitPayload,
   UpdateAllUsersDeviceLimitResponse,
+  UpdateUserDeviceLimitPayload,
+  UpdateUserDeviceLimitResponse,
   UpdateAppUserPayload,
   UpdateAppUserResponse,
   UsersStatisticsData,
@@ -187,6 +189,27 @@ export const updateAllUsersDeviceLimit = async (
     const result = await api.put("/app/appuser/device-limit", {
       maxDevices: payload.maxDevices,
       trimExcessDevices: payload.trimExcessDevices ?? true,
+    });
+    return result.data;
+  } catch (error) {
+    const err = error as AxiosApiError;
+    if (err.response?.data) {
+      return err.response.data;
+    }
+    throw error;
+  }
+};
+
+export const updateUserDeviceLimit = async (
+  payload: UpdateUserDeviceLimitPayload,
+): Promise<ApiResponse<UpdateUserDeviceLimitResponse> | ApiErrorResponse> => {
+  try {
+    const result = await api.put("/app/appuser/user-device-limit", {
+      ...(payload.appUserId ? { appUserId: payload.appUserId } : {}),
+      ...(payload.userId ? { userId: payload.userId } : {}),
+      ...(payload.username ? { username: payload.username } : {}),
+      maxDevices: payload.maxDevices,
+      trimExcessDevices: payload.trimExcessDevices ?? false,
     });
     return result.data;
   } catch (error) {
