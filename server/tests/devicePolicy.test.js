@@ -12,6 +12,7 @@ process.env.EMAIL_VERIFY_TOKEN_SECRET ||= "test-email-verify-secret";
 const {
   resetAllUsersDevicesSchema,
   updateAllUsersDeviceLimitSchema,
+  updateUserDeviceLimitSchema,
   createAppUserSchema,
 } = await import("../src/validations/index.js");
 const {
@@ -131,4 +132,40 @@ test("trimDevicesToLimit handles Mongoose-like subdocuments and invalid entries"
   assert.deepEqual(result.allowedDevices, ["dev-sub"]);
   assert.equal(typeof result.devices[0].toObject, "undefined");
   assert.equal(result.removedCount, 0);
+});
+
+test("updateUserDeviceLimitSchema validates per-user identifiers, range 1..20, and trimExcessDevices", () => {
+  const validByUserId = updateUserDeviceLimitSchema.safeParse({
+    userId: "507f1f77bcf86cd799439011",
+    maxDevices: 4,
+  });
+  assert.equal(validByUserId.success, true);
+  assert.equal(validByUserId.data.maxDevices, 4);
+  assert.equal(validByUserId.data.trimExcessDevices, false);
+
+  const validWithTrim = updateUserDeviceLimitSchema.safeParse({
+    username: "user@example.com",
+    maxDevices: "1",
+    trimExcessDevices: true,
+  });
+  assert.equal(validWithTrim.success, true);
+  assert.equal(validWithTrim.data.maxDevices, 1);
+  assert.equal(validWithTrim.data.trimExcessDevices, true);
+
+  const missingIdentifier = updateUserDeviceLimitSchema.safeParse({
+    maxDevices: 2,
+  });
+  assert.equal(missingIdentifier.success, false);
+
+  for (const invalidLimit of [0, -1, 21, 1.5, "", null, undefined]) {
+    const parsed = updateUserDeviceLimitSchema.safeParse({
+      userId: "507f1f77bcf86cd799439011",
+      maxDevices: invalidLimit,
+    });
+    assert.equal(
+      parsed.success,
+      false,
+      `Expected maxDevices=${String(invalidLimit)} to be rejected`
+    );
+  }
 });

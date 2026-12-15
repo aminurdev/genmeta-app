@@ -236,6 +236,27 @@ export const updateAllUsersDeviceLimitSchema = z.object({
   trimExcessDevices: z.boolean().optional().default(true),
 });
 
+export const updateUserDeviceLimitSchema = z
+  .object({
+    appUserId: z.string().trim().optional(),
+    userId: z.string().trim().optional(),
+    username: z.string().trim().optional(),
+    key: z.string().trim().optional(),
+    maxDevices: z.coerce
+      .number()
+      .int("Device limit must be a whole number")
+      .min(1, "Device limit must be at least 1")
+      .max(20, "Device limit cannot exceed 20"),
+    trimExcessDevices: z.boolean().optional().default(false),
+  })
+  .refine(
+    (data) => Boolean(data.userId || data.appUserId || data.username || data.key),
+    {
+      message: "userId, appUserId, or username is required",
+      path: ["userId"],
+    }
+  );
+
 // === PRICING SCHEMAS ===
 export const createPricingPlanSchema = z.object({
   name: z.string().trim().min(1, "Plan name is required"),

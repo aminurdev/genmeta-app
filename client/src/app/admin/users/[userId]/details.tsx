@@ -49,6 +49,10 @@ import {
   UpgradePlanDialog,
   type UpgradePlanTargetUser,
 } from "@/components/admin/users/upgrade-plan-dialog";
+import {
+  UpdateDeviceLimitDialog,
+  type DeviceLimitTargetUser,
+} from "@/components/admin/users/update-device-limit-dialog";
 import { AreaChart } from "@/components/ui/area-chart";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -165,6 +169,7 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
   const router = useRouter();
   const [chartView, setChartView] = useState<"7days" | "6months">("7days");
   const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
+  const [deviceLimitDialogOpen, setDeviceLimitDialogOpen] = useState(false);
   const [addCreditDialogOpen, setAddCreditDialogOpen] = useState(false);
   const [creditAmount, setCreditAmount] = useState("100");
   const [removingDeviceId, setRemovingDeviceId] = useState<string | null>(null);
@@ -398,10 +403,18 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
     email: user.email,
     status: appUser.status,
     isActive: appUser.isActive,
-    maxDevices: appUser.maxDevices,
     credit: appUser.credit,
     expiresAt: appUser.expiresAt,
     plan: appUser.plan,
+  };
+
+  const deviceLimitTargetUser: DeviceLimitTargetUser = {
+    userId: user.id,
+    username: appUser.username,
+    name: user.name,
+    email: user.email,
+    maxDevices: appUser.maxDevices,
+    devicesCount: devices.length,
   };
 
   return (
@@ -459,6 +472,16 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
           >
             <Sparkles className="h-4 w-4" />
             <span>Upgrade / Plan</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDeviceLimitDialogOpen(true)}
+            className="gap-1.5"
+          >
+            <Laptop className="h-4 w-4" />
+            <span>Device Limit</span>
           </Button>
 
           {!isSubscription && (
@@ -1007,22 +1030,33 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
                       </span>
                     )}
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    resetDeviceMutation.isPending || devices.length === 0
-                  }
-                  onClick={() => handleResetDevices()}
-                  className="gap-1.5 self-start sm:self-auto"
-                >
-                  {resetDeviceMutation.isPending && !removingDeviceId ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Smartphone className="h-3.5 w-3.5" />
-                  )}
-                  Reset All Devices
-                </Button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDeviceLimitDialogOpen(true)}
+                    className="gap-1.5"
+                  >
+                    <Laptop className="h-3.5 w-3.5" />
+                    Change Limit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      resetDeviceMutation.isPending || devices.length === 0
+                    }
+                    onClick={() => handleResetDevices()}
+                    className="gap-1.5"
+                  >
+                    {resetDeviceMutation.isPending && !removingDeviceId ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Smartphone className="h-3.5 w-3.5" />
+                    )}
+                    Reset All Devices
+                  </Button>
+                </div>
               </div>
 
               {devices.length === 0 ? (
@@ -1410,6 +1444,13 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
         open={upgradeDialogOpen}
         onOpenChange={setUpgradeDialogOpen}
         user={upgradeTargetUser}
+      />
+
+      {/* Reusable Per-User Device Limit Modal */}
+      <UpdateDeviceLimitDialog
+        open={deviceLimitDialogOpen}
+        onOpenChange={setDeviceLimitDialogOpen}
+        user={deviceLimitTargetUser}
       />
 
       {/* Add Credits Modal */}

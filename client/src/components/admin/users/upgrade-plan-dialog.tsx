@@ -49,7 +49,6 @@ export interface UpgradePlanTargetUser {
   email?: string;
   status?: string;
   isActive?: boolean;
-  maxDevices?: number;
   credit?: number | null;
   expiresAt?: string | null;
   plan?: {
@@ -107,7 +106,6 @@ function UpgradePlanForm({
       ? String(user.credit)
       : "100"
   );
-  const [maxDevices, setMaxDevices] = useState(String(user.maxDevices || 2));
 
   const isSuspended =
     user.status === "suspended" || user.isActive === false;
@@ -171,7 +169,6 @@ function UpgradePlanForm({
       username: user.username,
       ...(user.userId ? { userId: user.userId } : {}),
       upgradeMode,
-      maxDevices: Math.min(20, Math.max(1, Number.parseInt(maxDevices, 10) || 2)),
       reactivate: isSuspended ? reactivate : false,
     };
 
@@ -421,43 +418,29 @@ function UpgradePlanForm({
         </div>
       )}
 
-      {/* Upgrade behavior + Max Devices */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {targetPlanType !== "free" && (
-          <div className="space-y-1.5">
-            <Label>Assignment Behavior</Label>
-            <div className="grid grid-cols-2 gap-1.5 rounded-lg border p-1 bg-muted/40">
-              {(["replace", "extend"] as const).map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setUpgradeMode(val)}
-                  className={cn(
-                    "rounded-md py-1.5 text-xs font-medium capitalize transition-colors",
-                    upgradeMode === val
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {val === "replace" ? "Replace" : "Extend"}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
+      {/* Upgrade behavior */}
+      {targetPlanType !== "free" && (
         <div className="space-y-1.5">
-          <Label htmlFor="upg-max-devices">Max Desktop Devices</Label>
-          <Input
-            id="upg-max-devices"
-            type="number"
-            min="1"
-            max="20"
-            value={maxDevices}
-            onChange={(e) => setMaxDevices(e.target.value)}
-          />
+          <Label>Assignment Behavior</Label>
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg border p-1 bg-muted/40">
+            {(["replace", "extend"] as const).map((val) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setUpgradeMode(val)}
+                className={cn(
+                  "rounded-md py-1.5 text-xs font-medium capitalize transition-colors",
+                  upgradeMode === val
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {val === "replace" ? "Replace" : "Extend"}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Reactivate suspended account */}
       {isSuspended && (
