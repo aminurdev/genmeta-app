@@ -18,6 +18,10 @@ export interface DeviceRemovalStatus {
   lastDeviceRemovalAt: string | null;
   nextDeviceRemovalAt: string | null;
   remainingMs: number;
+  restrictionDays?: number;
+  nextRestrictionDays?: number;
+  removalsInLast7Days?: number;
+  removalsInLast15Days?: number;
 }
 
 export interface RemoveDesktopDeviceResponse {

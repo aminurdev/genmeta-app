@@ -3,6 +3,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/api.error.js";
 import schedulerService from "../services/scheduler.service.js";
 import { AppUser } from "../models/appUser.model.js";
+import { FREE_PLAN_CREDITS, PLAN_TYPES } from "../constants/index.js";
 
 function setNoStoreHeaders(res) {
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
@@ -142,10 +143,10 @@ const getMaintenanceStats = asyncHandler(async (req, res) => {
       { $sort: { count: -1 } },
     ]),
     AppUser.countDocuments({
-      "plan.type": "free",
+      "plan.type": PLAN_TYPES.FREE,
       isActive: true,
       status: "active",
-      credit: { $lt: 5 },
+      credit: { $lt: FREE_PLAN_CREDITS.DAILY_REFRESH },
       lastCreditRefresh: { $ne: today },
     }),
     AppUser.countDocuments({

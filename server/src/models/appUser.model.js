@@ -1,7 +1,160 @@
 import mongoose from "mongoose";
-import { PLAN_TYPES } from "../constants/index.js";
+import {
+  DEVICE_REMOVAL_POLICY,
+  FREE_PLAN_CREDITS,
+  PLAN_TYPES,
+} from "../constants/index.js";
 
-const DEVICE_REMOVAL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = DEVICE_REMOVAL_POLICY.DAY_MS;
+const DEVICE_REMOVAL_COOLDOWN_MS =
+  DEVICE_REMOVAL_POLICY.FIRST_RESTRICTION_DAYS * DAY_MS;
+const WEEKLY_WINDOW_MS = DEVICE_REMOVAL_POLICY.WEEKLY_WINDOW_DAYS * DAY_MS;
+const FIFTEEN_DAY_WINDOW_MS =
+  DEVICE_REMOVAL_POLICY.FIFTEEN_DAY_WINDOW_DAYS * DAY_MS;
+
+export const DEVICE_REMOVAL_CLEAR_FIELDS = Object.freeze({
+  lastDeviceRemovalAt: null,
+  deviceRemovalRestrictedUntil: null,
+  deviceRemovalRestrictionDays: 0,
+  deviceRemovalHistory: [],
+});
+
+function toValidDate(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * Return recent valid device removal timestamps within the 15-day sliding window.
+ * Falls back to legacy `lastDeviceRemovalAt` when `deviceRemovalHistory` has not been populated yet.
+ */
+export function getNormalizedDeviceRemovalHistory(doc, now = new Date()) {
+  const nowMs = toValidDate(now)?.getTime() ?? Date.now();
+  const rawHistory = Array.isArray(doc?.deviceRemovalHistory)
+    ? doc.deviceRemovalHistory
+    : [];
+
+  let timestamps = rawHistory
+    .map(toValidDate)
+    .filter((d) => d !== null);
+
+  if (timestamps.length === 0) {
+    const legacyLast = toValidDate(doc?.lastDeviceRemovalAt);
+    if (legacyLast) {
+      timestamps = [legacyLast];
+    }
+  }
+
+  return timestamps
+    .filter((d) => {
+      const elapsedMs = nowMs - d.getTime();
+      return elapsedMs >= 0 && elapsedMs < FIFTEEN_DAY_WINDOW_MS;
+    })
+    .sort((a, b) => a.getTime() - b.getTime());
+}
+
+/**
+ * Compute the restriction tier that applies when a user removes a device at `now`:
+ * - 3rd+ removal within 15 days -> 15-day restriction
+ * - 2nd removal within 7 days   -> 7-day restriction
+ * - Otherwise (1st removal)     -> 1-day restriction
+ */
+export function computeNextDeviceRemovalRestriction(doc, now = new Date()) {
+  const nowDate = toValidDate(now) || new Date();
+  const nowMs = nowDate.getTime();
+
+  const recentIn15Days = getNormalizedDeviceRemovalHistory(doc, nowDate);
+  const updatedHistory = [...recentIn15Days, nowDate];
+  const removalsInLast15Days = updatedHistory.length;
+  const removalsInLast7Days = updatedHistory.filter(
+    (d) => nowMs - d.getTime() < WEEKLY_WINDOW_MS
+  ).length;
+
+  let restrictionDays = DEVICE_REMOVAL_POLICY.FIRST_RESTRICTION_DAYS;
+  if (removalsInLast15Days >= DEVICE_REMOVAL_POLICY.FIFTEEN_DAY_REMOVAL_THRESHOLD) {
+    restrictionDays = DEVICE_REMOVAL_POLICY.FIFTEEN_DAY_RESTRICTION_DAYS;
+  } else if (removalsInLast7Days >= DEVICE_REMOVAL_POLICY.WEEKLY_REMOVAL_THRESHOLD) {
+    restrictionDays = DEVICE_REMOVAL_POLICY.WEEKLY_RESTRICTION_DAYS;
+  }
+
+  const restrictedUntil = new Date(nowMs + restrictionDays * DAY_MS);
+
+  return {
+    restrictionDays,
+    restrictedUntil,
+    updatedHistory,
+    removalsInLast7Days,
+    removalsInLast15Days,
+  };
+}
+
+/**
+ * Compute full self-service device removal restriction status for a user document.
+ */
+export function getDeviceRemovalStatusForDoc(doc, now = new Date()) {
+  const nowDate = toValidDate(now) || new Date();
+  const nowMs = nowDate.getTime();
+
+  const lastAt = toValidDate(doc?.lastDeviceRemovalAt);
+  const explicitUntil = toValidDate(doc?.deviceRemovalRestrictedUntil);
+
+  let restrictionEndDate = null;
+  if (explicitUntil) {
+    restrictionEndDate = explicitUntil;
+  } else if (lastAt) {
+    // Backwards compatibility for legacy records with only lastDeviceRemovalAt
+    restrictionEndDate = new Date(lastAt.getTime() + DEVICE_REMOVAL_COOLDOWN_MS);
+  }
+
+  const remainingMs = restrictionEndDate
+    ? Math.max(0, restrictionEndDate.getTime() - nowMs)
+    : 0;
+  const canRemoveDevice = remainingMs === 0;
+
+  let restrictionDays = 0;
+  if (!canRemoveDevice) {
+    const storedDays = Number(doc?.deviceRemovalRestrictionDays);
+    if (Number.isFinite(storedDays) && storedDays > 0) {
+      restrictionDays = storedDays;
+    } else if (lastAt && restrictionEndDate) {
+      restrictionDays = Math.max(
+        1,
+        Math.round((restrictionEndDate.getTime() - lastAt.getTime()) / DAY_MS)
+      );
+    } else {
+      restrictionDays = DEVICE_REMOVAL_POLICY.FIRST_RESTRICTION_DAYS;
+    }
+  }
+
+  const recentIn15Days = getNormalizedDeviceRemovalHistory(doc, nowDate);
+  const removalsInLast15Days = recentIn15Days.length;
+  const removalsInLast7Days = recentIn15Days.filter(
+    (d) => nowMs - d.getTime() < WEEKLY_WINDOW_MS
+  ).length;
+
+  const nextEvaluationTime = canRemoveDevice
+    ? nowDate
+    : restrictionEndDate || nowDate;
+  const nextRestrictionDays = computeNextDeviceRemovalRestriction(
+    doc,
+    nextEvaluationTime
+  ).restrictionDays;
+
+  return {
+    canRemoveDevice,
+    lastDeviceRemovalAt: lastAt ? lastAt.toISOString() : null,
+    nextDeviceRemovalAt:
+      remainingMs > 0 && restrictionEndDate
+        ? restrictionEndDate.toISOString()
+        : null,
+    remainingMs,
+    restrictionDays,
+    nextRestrictionDays,
+    removalsInLast7Days,
+    removalsInLast15Days,
+  };
+}
 
 const appUserSchema = new mongoose.Schema(
   {
@@ -76,6 +229,26 @@ const appUserSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    deviceRemovalRestrictedUntil: {
+      type: Date,
+      default: null,
+    },
+    deviceRemovalRestrictionDays: {
+      type: Number,
+      default: 0,
+    },
+    deviceRemovalHistory: {
+      type: [Date],
+      default: [],
+    },
+    firstAppLoginAt: {
+      type: Date,
+      default: null,
+    },
+    firstAppLoginBonusGranted: {
+      type: Boolean,
+      default: false,
+    },
     plan: {
       type: {
         type: String,
@@ -140,17 +313,19 @@ const appUserSchema = new mongoose.Schema(
   }
 );
 
-// Method: Refresh daily credits for free plan
+// Method: Refresh daily credits for free plan (never reduce credits if already >= daily limit)
 appUserSchema.methods.refreshDailyCredits = function () {
   const today = new Date().toISOString().split("T")[0];
   const currentMonth = today.substring(0, 7);
 
   if (
     this.plan?.type === PLAN_TYPES.FREE &&
-    this.lastCreditRefresh !== today &&
-    this.credit < 5
+    this.lastCreditRefresh !== today
   ) {
-    this.credit = 5;
+    const currentCredit = Number.isFinite(this.credit) ? this.credit : 0;
+    if (currentCredit < FREE_PLAN_CREDITS.DAILY_REFRESH) {
+      this.credit = FREE_PLAN_CREDITS.DAILY_REFRESH;
+    }
     this.lastCreditRefresh = today;
 
     if (!this.dailyProcess) this.dailyProcess = new Map();
@@ -185,7 +360,11 @@ appUserSchema.methods.downgradeToPlan = function (newPlan = PLAN_TYPES.FREE, rea
 
   if (newPlan === PLAN_TYPES.FREE) {
     this.expiresAt = undefined;
-    this.credit = 5;
+    const currentCredit = Number.isFinite(this.credit) ? this.credit : 0;
+    this.credit =
+      oldPlan === PLAN_TYPES.FREE
+        ? Math.max(FREE_PLAN_CREDITS.DAILY_REFRESH, currentCredit)
+        : FREE_PLAN_CREDITS.DAILY_REFRESH;
     const today = new Date().toISOString().split("T")[0];
     const currentMonth = today.substring(0, 7);
     this.lastCreditRefresh = today;
@@ -383,6 +562,7 @@ appUserSchema.methods.calculateCredit = function () {
 appUserSchema.methods.getPlanStatus = function () {
   const now = new Date();
   const today = now.toISOString().split("T")[0];
+  const currentCredit = Number.isFinite(this.credit) ? this.credit : 0;
 
   return {
     planType: this.plan?.type || PLAN_TYPES.FREE,
@@ -394,7 +574,8 @@ appUserSchema.methods.getPlanStatus = function () {
     lastRefresh: this.lastCreditRefresh,
     needsRefresh:
       this.plan?.type === PLAN_TYPES.FREE &&
-      this.lastCreditRefresh !== today,
+      this.lastCreditRefresh !== today &&
+      currentCredit < FREE_PLAN_CREDITS.DAILY_REFRESH,
   };
 };
 
@@ -422,6 +603,8 @@ appUserSchema.methods.upgradePlan = function (newPlan, expiresAt = null, credits
     this.credit = credits !== null ? credits : this.credit;
     this.expiresAt = expiresAt || undefined;
   }
+
+  this.clearDeviceRemovalRestriction();
 };
 
 function safeDecodeHeader(val) {
@@ -800,36 +983,18 @@ appUserSchema.methods.resetAllDevices = function () {
   this.markModified("allowedDevices");
 };
 
-// Method: Compute self-service device removal cooldown status (1 removal per 24h)
+// Method: Clear self-service device removal restriction and sliding-window history
+appUserSchema.methods.clearDeviceRemovalRestriction = function () {
+  this.lastDeviceRemovalAt = null;
+  this.deviceRemovalRestrictedUntil = null;
+  this.deviceRemovalRestrictionDays = 0;
+  this.deviceRemovalHistory = [];
+  this.markModified("deviceRemovalHistory");
+};
+
+// Method: Compute self-service device removal restriction status (1d / 7d / 15d tiered policy)
 appUserSchema.methods.getDeviceRemovalStatus = function (now = new Date()) {
-  if (!this.lastDeviceRemovalAt) {
-    return {
-      canRemoveDevice: true,
-      lastDeviceRemovalAt: null,
-      nextDeviceRemovalAt: null,
-      remainingMs: 0,
-    };
-  }
-
-  const lastAt = new Date(this.lastDeviceRemovalAt);
-  if (Number.isNaN(lastAt.getTime())) {
-    return {
-      canRemoveDevice: true,
-      lastDeviceRemovalAt: null,
-      nextDeviceRemovalAt: null,
-      remainingMs: 0,
-    };
-  }
-
-  const nextAtMs = lastAt.getTime() + DEVICE_REMOVAL_COOLDOWN_MS;
-  const remainingMs = Math.max(0, nextAtMs - now.getTime());
-
-  return {
-    canRemoveDevice: remainingMs === 0,
-    lastDeviceRemovalAt: lastAt.toISOString(),
-    nextDeviceRemovalAt: remainingMs > 0 ? new Date(nextAtMs).toISOString() : null,
-    remainingMs,
-  };
+  return getDeviceRemovalStatusForDoc(this, now);
 };
 
 // Static: Daily maintenance batch runner
@@ -840,18 +1005,24 @@ appUserSchema.statics.performDailyMaintenance = async function () {
   try {
     const downgradedUsers = [];
 
-    // 1. Refresh credits for free users (< 5 credits)
+    // 1. Refresh credits for free users (< 5 credits) — never reduce balances >= 5
     const freeUsers = await this.find({
       "plan.type": PLAN_TYPES.FREE,
       isActive: true,
       status: "active",
-      credit: { $lt: 5 },
+      credit: { $lt: FREE_PLAN_CREDITS.DAILY_REFRESH },
       lastCreditRefresh: { $ne: today },
     });
 
+    let freeUsersRefreshed = 0;
     for (const appUser of freeUsers) {
+      const currentCredit = Number.isFinite(appUser.credit) ? appUser.credit : 0;
+      if (currentCredit >= FREE_PLAN_CREDITS.DAILY_REFRESH) {
+        continue;
+      }
       appUser.refreshDailyCredits();
       await appUser.save();
+      freeUsersRefreshed++;
     }
 
     // 2. Downgrade expired subscriptions
@@ -925,7 +1096,7 @@ appUserSchema.statics.performDailyMaintenance = async function () {
 
     return {
       success: true,
-      freeUsersRefreshed: freeUsers.length,
+      freeUsersRefreshed,
       expiredSubscriptionsDowngraded: expiredSubscriptions.length,
       zeroCreditPlansDowngraded: zeroCreditPlans.length,
       expiredCreditPlansDowngraded: expiredCreditPlans.length,

@@ -6,6 +6,8 @@ import {
   AdminDesktopDevice,
   AdminDeviceSettingsResponse,
   AdminUserDetailsResponse,
+  ClearDeviceRemovalRestrictionPayload,
+  ClearDeviceRemovalRestrictionResponse,
   CreateAppUserPayload,
   CreateAppUserResponse,
   ResetAllUsersDevicesPayload,
@@ -210,6 +212,27 @@ export const updateUserDeviceLimit = async (
       ...(payload.username ? { username: payload.username } : {}),
       maxDevices: payload.maxDevices,
       trimExcessDevices: payload.trimExcessDevices ?? false,
+    });
+    return result.data;
+  } catch (error) {
+    const err = error as AxiosApiError;
+    if (err.response?.data) {
+      return err.response.data;
+    }
+    throw error;
+  }
+};
+
+export const clearUserDeviceRemovalRestriction = async (
+  payload: ClearDeviceRemovalRestrictionPayload,
+): Promise<
+  ApiResponse<ClearDeviceRemovalRestrictionResponse> | ApiErrorResponse
+> => {
+  try {
+    const result = await api.put("/app/appuser/clear-device-restriction", {
+      ...(payload.appUserId ? { appUserId: payload.appUserId } : {}),
+      ...(payload.userId ? { userId: payload.userId } : {}),
+      ...(payload.username ? { username: payload.username } : {}),
     });
     return result.data;
   } catch (error) {

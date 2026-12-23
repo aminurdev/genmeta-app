@@ -29,6 +29,7 @@ import {
   updateUser,
   deleteAppUser,
   resetDeviceId,
+  clearUserDeviceRemovalRestriction,
   getGlobalDeviceSettings,
   resetAllUsersDevices,
   updateAllUsersDeviceLimit,
@@ -52,6 +53,7 @@ import {
 } from "../admin-dashboard";
 import type {
   BulkUpdateProcessErrorStatusPayload,
+  ClearDeviceRemovalRestrictionPayload,
   CreateAppUserPayload,
   GetAdminPaymentTransactionsParams,
   GetAdminProcessErrorsParams,
@@ -290,6 +292,21 @@ export function useUpdateUserDeviceLimitMutation() {
         queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.deviceSettings });
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.adminOverview });
+      }
+    },
+  });
+}
+
+export function useClearDeviceRemovalRestrictionMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: ClearDeviceRemovalRestrictionPayload) =>
+      clearUserDeviceRemovalRestriction(payload),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: ["users"] });
+        queryClient.invalidateQueries({ queryKey: ["admin", "users", "details"] });
       }
     },
   });

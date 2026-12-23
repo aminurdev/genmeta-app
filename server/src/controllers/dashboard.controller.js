@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
-import { AppUser } from "../models/appUser.model.js";
+import {
+  AppUser,
+  computeNextDeviceRemovalRestriction,
+} from "../models/appUser.model.js";
+import { DEVICE_REMOVAL_POLICY } from "../constants/index.js";
 import { SystemSettings } from "../models/systemSettings.model.js";
 import { AppPayment } from "../models/appPayment.model.js";
 import { ApiUsageLog } from "../models/apiUsageLog.model.js";
@@ -10,7 +14,25 @@ import { ApiResponse } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/api.error.js";
 
-const DEVICE_REMOVAL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = DEVICE_REMOVAL_POLICY.DAY_MS;
+const LEGACY_DEVICE_REMOVAL_COOLDOWN_MS =
+  DEVICE_REMOVAL_POLICY.FIRST_RESTRICTION_DAYS * DAY_MS;
+
+function formatRemainingDuration(remainingMs) {
+  if (!remainingMs || remainingMs <= 0) return "a moment";
+  if (remainingMs >= DAY_MS) {
+    const daysLeft = Math.ceil(remainingMs / DAY_MS);
+    return `about ${daysLeft} day${daysLeft === 1 ? "" : "s"}`;
+  }
+  const hoursLeft = Math.max(1, Math.ceil(remainingMs / HOUR_MS));
+  return `about ${hoursLeft} hour${hoursLeft === 1 ? "" : "s"}`;
+}
+
+function formatDeviceRemovalRestrictionMessage(removalStatus) {
+  const remaining = formatRemainingDuration(removalStatus?.remainingMs || 0);
+  return `You can remove a device again in ${remaining}.`;
+}
 
 async function resolvePlanName(plan) {
   const planType = plan?.type || "free";
@@ -190,6 +212,10 @@ export const getOverview = asyncHandler(async (req, res) => {
         lastDeviceRemovalAt: null,
         nextDeviceRemovalAt: null,
         remainingMs: 0,
+        restrictionDays: 0,
+        nextRestrictionDays: DEVICE_REMOVAL_POLICY.FIRST_RESTRICTION_DAYS,
+        removalsInLast7Days: 0,
+        removalsInLast15Days: 0,
       };
 
   const recentHistory = recentPayments.map((p) => ({
@@ -381,14 +407,13 @@ export const removeDesktopDevice = asyncHandler(async (req, res) => {
   const now = new Date();
   const removalStatus = appUser.getDeviceRemovalStatus(now);
   if (!removalStatus.canRemoveDevice) {
-    const hoursLeft = Math.max(1, Math.ceil(removalStatus.remainingMs / (1000 * 60 * 60)));
     throw new ApiError(
       429,
-      `You can only remove 1 desktop device per 24 hours. Please try again in about ${hoursLeft} hour${hoursLeft === 1 ? "" : "s"}.`,
+      formatDeviceRemovalRestrictionMessage(removalStatus),
       [],
       "",
       {
-        code: "DEVICE_REMOVAL_DAILY_LIMIT",
+        code: "DEVICE_REMOVAL_RESTRICTED",
         data: { deviceRemoval: removalStatus },
       }
     );
@@ -396,15 +421,33 @@ export const removeDesktopDevice = asyncHandler(async (req, res) => {
 
   const nextDevices = appUser.devices.filter((d) => d.deviceId !== targetDeviceId);
   const nextAllowedDevices = nextDevices.map((d) => d.deviceId);
-  const cooldownCutoff = new Date(now.getTime() - DEVICE_REMOVAL_COOLDOWN_MS);
+  const nextRestriction = computeNextDeviceRemovalRestriction(appUser, now);
+  const legacyCooldownCutoff = new Date(
+    now.getTime() - LEGACY_DEVICE_REMOVAL_COOLDOWN_MS
+  );
 
   const updated = await AppUser.findOneAndUpdate(
     {
       _id: appUser._id,
       $or: [
-        { lastDeviceRemovalAt: null },
-        { lastDeviceRemovalAt: { $exists: false } },
-        { lastDeviceRemovalAt: { $lte: cooldownCutoff } },
+        { deviceRemovalRestrictedUntil: { $type: "date", $lte: now } },
+        {
+          $and: [
+            {
+              $or: [
+                { deviceRemovalRestrictedUntil: null },
+                { deviceRemovalRestrictedUntil: { $exists: false } },
+              ],
+            },
+            {
+              $or: [
+                { lastDeviceRemovalAt: null },
+                { lastDeviceRemovalAt: { $exists: false } },
+                { lastDeviceRemovalAt: { $lte: legacyCooldownCutoff } },
+              ],
+            },
+          ],
+        },
       ],
     },
     {
@@ -412,6 +455,9 @@ export const removeDesktopDevice = asyncHandler(async (req, res) => {
         devices: nextDevices,
         allowedDevices: nextAllowedDevices,
         lastDeviceRemovalAt: now,
+        deviceRemovalRestrictedUntil: nextRestriction.restrictedUntil,
+        deviceRemovalRestrictionDays: nextRestriction.restrictionDays,
+        deviceRemovalHistory: nextRestriction.updatedHistory,
       },
     },
     { new: true }
@@ -424,20 +470,25 @@ export const removeDesktopDevice = asyncHandler(async (req, res) => {
       : removalStatus;
     throw new ApiError(
       429,
-      "You can only remove 1 desktop device per 24 hours.",
+      formatDeviceRemovalRestrictionMessage(latestStatus),
       [],
       "",
       {
-        code: "DEVICE_REMOVAL_DAILY_LIMIT",
+        code: "DEVICE_REMOVAL_RESTRICTED",
         data: { deviceRemoval: latestStatus },
       }
     );
   }
 
-  return new ApiResponse(200, true, "Desktop device removed successfully.", {
-    removedDeviceId: targetDeviceId,
-    devices: updated.getFormattedDevices(),
-    maxDevices: updated.maxDevices || 2,
-    deviceRemoval: updated.getDeviceRemovalStatus(now),
-  }).send(res);
+  return new ApiResponse(
+    200,
+    true,
+    "Desktop device removed successfully.",
+    {
+      removedDeviceId: targetDeviceId,
+      devices: updated.getFormattedDevices(),
+      maxDevices: updated.maxDevices || 2,
+      deviceRemoval: updated.getDeviceRemovalStatus(now),
+    }
+  ).send(res);
 });

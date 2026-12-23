@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import {
   useAddCreditsMutation,
   useAllUsersQuery,
+  useClearDeviceRemovalRestrictionMutation,
   useDeleteAppUserMutation,
   useResetDeviceMutation,
   useUpdateAppUserStatusMutation,
@@ -314,6 +315,7 @@ export default function AppUserList({
 
   const deleteMutation = useDeleteAppUserMutation();
   const resetDeviceMutation = useResetDeviceMutation();
+  const clearRestrictionMutation = useClearDeviceRemovalRestrictionMutation();
   const updateStatusMutation = useUpdateAppUserStatusMutation();
   const addCreditsMutation = useAddCreditsMutation();
 
@@ -352,6 +354,24 @@ export default function AppUserList({
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to reset devices");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleClearDeviceRestriction = async (userId: string) => {
+    setBusyAction({ userId, action: "clear-device-restriction" });
+    try {
+      const res = await clearRestrictionMutation.mutateAsync({ userId });
+      if (res.success) {
+        toast.success(res.message || "Device removal restriction removed");
+      } else {
+        toast.error(res.message || "Failed to remove restriction");
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to remove restriction"
+      );
     } finally {
       setBusyAction(null);
     }
@@ -927,6 +947,28 @@ export default function AppUserList({
                                       Reset All Devices
                                     </DropdownMenuItem>
 
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        handleClearDeviceRestriction(
+                                          targetUserId
+                                        )
+                                      }
+                                      disabled={isBusy(
+                                        targetUserId,
+                                        "clear-device-restriction"
+                                      )}
+                                    >
+                                      {isBusy(
+                                        targetUserId,
+                                        "clear-device-restriction"
+                                      ) ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <ShieldCheck className="mr-2 h-4 w-4" />
+                                      )}
+                                      Remove Device Restriction
+                                    </DropdownMenuItem>
+
                                     {appUser.status === "active" ? (
                                       <DropdownMenuItem
                                         className="text-destructive"
@@ -1122,6 +1164,14 @@ export default function AppUserList({
                               >
                                 <Smartphone className="mr-2 h-4 w-4" />
                                 Reset Devices
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  handleClearDeviceRestriction(targetUserId)
+                                }
+                              >
+                                <ShieldCheck className="mr-2 h-4 w-4" />
+                                Remove Device Restriction
                               </DropdownMenuItem>
                               {appUser.status === "active" ? (
                                 <DropdownMenuItem

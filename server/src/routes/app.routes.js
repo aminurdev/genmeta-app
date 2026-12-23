@@ -9,6 +9,7 @@ import {
   removeAppDevice,
   updateAppUserStatus,
   resetDevice,
+  clearUserDeviceRemovalRestriction,
   getGlobalDeviceSettings,
   resetAllUsersDevices,
   updateAllUsersDeviceLimit,
@@ -25,6 +26,7 @@ import {
   addCreditsSchema,
   updateAppUserStatusSchema,
   resetDeviceSchema,
+  clearDeviceRemovalRestrictionSchema,
   resetAllUsersDevicesSchema,
   updateAllUsersDeviceLimitSchema,
   updateUserDeviceLimitSchema,
@@ -39,6 +41,12 @@ router.post("/appuser/create", authenticateAndVerifyAdmin, validate(createAppUse
 router.put("/appuser/update", authenticateAndVerifyAdmin, validate(updateAppUserSchema), updateAppUser);
 router.delete("/appuser/delete/:identifier", authenticateAndVerifyAdmin, deleteAppUser);
 router.put("/appuser/reset-device", authenticateAndVerifyAdmin, validate(resetDeviceSchema), resetDevice);
+router.put(
+  "/appuser/clear-device-restriction",
+  authenticateAndVerifyAdmin,
+  validate(clearDeviceRemovalRestrictionSchema),
+  clearUserDeviceRemovalRestriction
+);
 router.get("/appuser/device-settings", authenticateAndVerifyAdmin, getGlobalDeviceSettings);
 router.put(
   "/appuser/reset-all-devices",
@@ -76,6 +84,12 @@ router.post("/create", authenticateAndVerifyAdmin, validate(createAppUserSchema)
 router.put("/update", authenticateAndVerifyAdmin, validate(updateAppUserSchema), updateAppUser);
 router.delete("/delete/:identifier", authenticateAndVerifyAdmin, deleteAppUser);
 router.put("/reset-device", authenticateAndVerifyAdmin, validate(resetDeviceSchema), resetDevice);
+router.put(
+  "/clear-device-restriction",
+  authenticateAndVerifyAdmin,
+  validate(clearDeviceRemovalRestrictionSchema),
+  clearUserDeviceRemovalRestriction
+);
 router.get("/device-settings", authenticateAndVerifyAdmin, getGlobalDeviceSettings);
 router.put(
   "/reset-all-devices",

@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import {
   useAddCreditsMutation,
   useAppUserDetailsQuery,
+  useClearDeviceRemovalRestrictionMutation,
   useDeleteAppUserMutation,
   useDeleteManualPaymentMutation,
   useRefreshAppUserDetailsMutation,
@@ -186,6 +187,7 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
 
   const refreshMutation = useRefreshAppUserDetailsMutation(userId);
   const resetDeviceMutation = useResetDeviceMutation();
+  const clearRestrictionMutation = useClearDeviceRemovalRestrictionMutation();
   const statusMutation = useUpdateAppUserStatusMutation();
   const deleteMutation = useDeleteAppUserMutation();
   const deleteManualPaymentMutation = useDeleteManualPaymentMutation();
@@ -244,6 +246,26 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
       );
     } finally {
       setRemovingDeviceId(null);
+    }
+  };
+
+  const handleClearDeviceRestriction = async () => {
+    if (!detailsRes?.success || !detailsRes.data) return;
+    const targetUserId =
+      detailsRes.data.user.id || detailsRes.data.appUser.userId;
+    try {
+      const res = await clearRestrictionMutation.mutateAsync({
+        userId: targetUserId,
+      });
+      if (res.success) {
+        toast.success(res.message || "Device removal restriction removed");
+      } else {
+        toast.error(res.message || "Failed to remove restriction");
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to remove restriction"
+      );
     }
   };
 
@@ -1023,7 +1045,9 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
                     appUser.deviceRemoval.nextDeviceRemovalAt && (
                       <span className="text-xs text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" />
-                        Self-service cooldown until{" "}
+                        Self-service{" "}
+                        {appUser.deviceRemoval.restrictionDays || 1}-day
+                        restriction until{" "}
                         {formatDateTime(
                           appUser.deviceRemoval.nextDeviceRemovalAt
                         )}
@@ -1031,6 +1055,22 @@ export default function AppUserDetailsPage({ userId }: { userId: string }) {
                     )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  {!appUser.deviceRemoval.canRemoveDevice && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={clearRestrictionMutation.isPending}
+                      onClick={handleClearDeviceRestriction}
+                      className="gap-1.5 border-amber-500/40 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                    >
+                      {clearRestrictionMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                      )}
+                      Remove Restriction
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"

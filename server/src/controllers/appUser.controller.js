@@ -11,7 +11,11 @@ import {
   createEncryptedKeyEnvelope,
   createEphemeralUnlockPayload,
 } from "../utils/encrypt.js";
-import { AppUser, extractDeviceMeta } from "../models/appUser.model.js";
+import {
+  AppUser,
+  DEVICE_REMOVAL_CLEAR_FIELDS,
+  extractDeviceMeta,
+} from "../models/appUser.model.js";
 import { SystemSettings } from "../models/systemSettings.model.js";
 import { ApiUsageLog } from "../models/apiUsageLog.model.js";
 import { Referral } from "../models/referral.model.js";
@@ -20,6 +24,7 @@ import { ApiResponse } from "../utils/apiResponse.js";
 import ApiError from "../utils/api.error.js";
 import { generateAppUserKey, compareVersions } from "../utils/index.js";
 import {
+  FREE_PLAN_CREDITS,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_PRIORITIES,
   PAYMENT_GATEWAYS,
@@ -96,7 +101,7 @@ export const findOrCreateAppUser = async (user) => {
       username: user.email.toLowerCase().trim(),
       key: generateAppUserKey(),
       plan: { type: PLAN_TYPES.FREE },
-      credit: 5,
+      credit: FREE_PLAN_CREDITS.DAILY_REFRESH,
       maxDevices: defaultMaxDevices,
       isActive: true,
       status: user.isDisabled ? "suspended" : "active",
@@ -428,6 +433,107 @@ async function registerDeviceForLoginAtomically(appUserDoc, deviceMeta) {
   };
 }
 
+export function hasPriorAppLogin(appUserDoc) {
+  if (!appUserDoc) return false;
+  const devices = Array.isArray(appUserDoc.devices) ? appUserDoc.devices : [];
+  const allowedDevices = Array.isArray(appUserDoc.allowedDevices)
+    ? appUserDoc.allowedDevices
+    : [];
+
+  return Boolean(
+    appUserDoc.firstAppLoginAt ||
+      appUserDoc.firstAppLoginBonusGranted ||
+      devices.length > 0 ||
+      allowedDevices.length > 0 ||
+      (Number(appUserDoc.totalProcess) || 0) > 0 ||
+      appUserDoc.lastDeviceRemovalAt ||
+      appUserDoc.deviceRemovalRestrictedUntil ||
+      (Array.isArray(appUserDoc.deviceRemovalHistory) &&
+        appUserDoc.deviceRemovalHistory.length > 0)
+  );
+}
+
+export async function applyFirstAppLoginBonus(
+  appUserDoc,
+  { hadPriorAppLogin = false, now = new Date() } = {}
+) {
+  if (!appUserDoc) {
+    return { appUserDoc, bonusGranted: false };
+  }
+
+  const today = now.toISOString().split("T")[0];
+
+  if (hadPriorAppLogin) {
+    if (!appUserDoc.firstAppLoginAt) {
+      const earliestDeviceLogin = Array.isArray(appUserDoc.devices)
+        ? appUserDoc.devices
+            .map((d) => (d?.firstLoginAt ? new Date(d.firstLoginAt) : null))
+            .filter((d) => d && !Number.isNaN(d.getTime()))
+            .sort((a, b) => a.getTime() - b.getTime())[0]
+        : null;
+      const backfilledAt = earliestDeviceLogin || appUserDoc.createdAt || now;
+
+      const backfilled = await AppUser.findOneAndUpdate(
+        { _id: appUserDoc._id, firstAppLoginAt: null },
+        { $set: { firstAppLoginAt: backfilledAt } },
+        { new: true }
+      );
+      if (backfilled) {
+        return { appUserDoc: backfilled, bonusGranted: false };
+      }
+    }
+    return { appUserDoc, bonusGranted: false };
+  }
+
+  const planType = appUserDoc.plan?.type || PLAN_TYPES.FREE;
+
+  if (planType === PLAN_TYPES.FREE) {
+    const updated = await AppUser.findOneAndUpdate(
+      {
+        _id: appUserDoc._id,
+        firstAppLoginAt: null,
+        firstAppLoginBonusGranted: { $ne: true },
+        $or: [
+          { "plan.type": PLAN_TYPES.FREE },
+          { "plan.type": { $exists: false } },
+          { "plan.type": null },
+        ],
+      },
+      {
+        $set: {
+          firstAppLoginAt: now,
+          firstAppLoginBonusGranted: true,
+          lastCreditRefresh: today,
+        },
+        $max: {
+          credit: FREE_PLAN_CREDITS.FIRST_APP_LOGIN,
+        },
+      },
+      { new: true }
+    );
+
+    if (updated) {
+      return { appUserDoc: updated, bonusGranted: true };
+    }
+
+    const latest = (await AppUser.findById(appUserDoc._id)) || appUserDoc;
+    return { appUserDoc: latest, bonusGranted: false };
+  }
+
+  // Paid plan user logging into the app for the first time:
+  // track firstAppLoginAt without modifying paid credits.
+  const updatedPaid = await AppUser.findOneAndUpdate(
+    { _id: appUserDoc._id, firstAppLoginAt: null },
+    { $set: { firstAppLoginAt: now } },
+    { new: true }
+  );
+
+  return {
+    appUserDoc: updatedPaid || appUserDoc,
+    bonusGranted: false,
+  };
+}
+
 export const appUserLogin = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
@@ -480,6 +586,8 @@ export const appUserLogin = asyncHandler(async (req, res) => {
   }
 
   const appUserDoc = await findOrCreateAppUser(user);
+  appUserDoc.syncDevicesList();
+  const hadPriorAppLogin = hasPriorAppLogin(appUserDoc);
 
   if (!appUserDoc.isValid()) {
     if (appUserDoc.status === "suspended") {
@@ -492,10 +600,13 @@ export const appUserLogin = asyncHandler(async (req, res) => {
     });
   }
 
+  if (appUserDoc.isModified()) {
+    await appUserDoc.save();
+  }
+
   const deviceMeta = extractDeviceMeta(req);
   const loginDevice = await registerDeviceForLoginAtomically(appUserDoc, deviceMeta);
   const { deviceResult } = loginDevice;
-  const finalAppUserDoc = loginDevice.appUserDoc;
 
   if (!loginDevice.allowed) {
     throw new ApiError(
@@ -514,6 +625,11 @@ export const appUserLogin = asyncHandler(async (req, res) => {
       }
     );
   }
+
+  const { appUserDoc: finalAppUserDoc } = await applyFirstAppLoginBonus(
+    loginDevice.appUserDoc,
+    { hadPriorAppLogin }
+  );
 
   const account = await buildAppAccountPayload(finalAppUserDoc, user, deviceMeta);
 
@@ -536,6 +652,8 @@ export const appUserLogin = asyncHandler(async (req, res) => {
 export const verifyGoogle = asyncHandler(async (req, res) => {
   const user = req.user;
   const appUserDoc = await findOrCreateAppUser(user);
+  appUserDoc.syncDevicesList();
+  const hadPriorAppLogin = hasPriorAppLogin(appUserDoc);
 
   if (!appUserDoc.isValid()) {
     if (appUserDoc.status === "suspended") {
@@ -548,10 +666,13 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
     });
   }
 
+  if (appUserDoc.isModified()) {
+    await appUserDoc.save();
+  }
+
   const deviceMeta = extractDeviceMeta(req);
   const loginDevice = await registerDeviceForLoginAtomically(appUserDoc, deviceMeta);
   const { deviceResult } = loginDevice;
-  const finalAppUserDoc = loginDevice.appUserDoc;
 
   if (!loginDevice.allowed) {
     throw new ApiError(
@@ -570,6 +691,11 @@ export const verifyGoogle = asyncHandler(async (req, res) => {
       }
     );
   }
+
+  const { appUserDoc: finalAppUserDoc } = await applyFirstAppLoginBonus(
+    loginDevice.appUserDoc,
+    { hadPriorAppLogin }
+  );
 
   const account = await buildAppAccountPayload(finalAppUserDoc, user, deviceMeta);
 
@@ -596,7 +722,7 @@ export const replaceDeviceAndLogin = asyncHandler(async () => {
 });
 
 export const appUserLogout = asyncHandler(async (_req, res) => {
-  // Devices are only removed via the web dashboard (which enforces the 24h cooldown).
+  // Devices are only removed via the web dashboard (which enforces the tiered removal restriction).
   // Logging out clears the local desktop session while keeping the device slot intact.
   return new ApiResponse(200, true, "Logged out successfully").send(res);
 });
@@ -788,14 +914,16 @@ export const createAppUser = asyncHandler(async (req, res) => {
   const today = toUtcDateKey(now);
   const currentMonth = toUtcMonthKey(now);
 
-  let resolvedCredit = 5;
+  let resolvedCredit = FREE_PLAN_CREDITS.DAILY_REFRESH;
   let expiresAt = undefined;
   const requestedCredit =
     explicitCredit !== undefined ? explicitCredit : initialCredit;
 
   if (planType === PLAN_TYPES.FREE) {
     resolvedCredit =
-      requestedCredit !== undefined ? Math.max(0, parseInt(requestedCredit, 10) || 0) : 5;
+      requestedCredit !== undefined
+        ? Math.max(0, parseInt(requestedCredit, 10) || 0)
+        : FREE_PLAN_CREDITS.DAILY_REFRESH;
   } else if (planType === PLAN_TYPES.CREDIT) {
     resolvedCredit =
       requestedCredit !== undefined
@@ -995,7 +1123,10 @@ export const updateAppUser = asyncHandler(async (req, res) => {
   if (hasQuotaOrPlanUpdate) {
     if (targetPlanType === PLAN_TYPES.FREE) {
       appDoc.expiresAt = undefined;
-      appDoc.credit = credit !== undefined ? Math.max(0, parseInt(credit, 10) || 0) : 5;
+      appDoc.credit =
+        credit !== undefined
+          ? Math.max(0, parseInt(credit, 10) || 0)
+          : FREE_PLAN_CREDITS.DAILY_REFRESH;
       appDoc.lastCreditRefresh = today;
       if (!appDoc.dailyProcess) appDoc.dailyProcess = new Map();
       if (!appDoc.monthlyProcess) appDoc.monthlyProcess = new Map();
@@ -1055,6 +1186,13 @@ export const updateAppUser = asyncHandler(async (req, res) => {
           appDoc.expiresAt = computeFutureExpiry(days, baseDate);
         }
       }
+    }
+
+    // Manually updating a user's plan or credits lifts any device removal restriction
+    if (typeof appDoc.clearDeviceRemovalRestriction === "function") {
+      appDoc.clearDeviceRemovalRestriction();
+    } else {
+      Object.assign(appDoc, DEVICE_REMOVAL_CLEAR_FIELDS);
     }
   }
 
@@ -1207,6 +1345,38 @@ export const resetDevice = asyncHandler(async (req, res) => {
     {
       devices: appDoc.getFormattedDevices(),
       allowedDevices: appDoc.allowedDevices,
+    }
+  ).send(res);
+});
+
+/**
+ * CLEAR self-service device removal restriction for a specific App User (Admin)
+ */
+export const clearUserDeviceRemovalRestriction = asyncHandler(async (req, res) => {
+  const { appUserId, userId, username, key } = req.body || {};
+
+  if (!appUserId && !userId && !username && !key) {
+    throw new ApiError(400, "userId, appUserId, or username is required.");
+  }
+
+  const appDoc = await resolveAdminAppUser({ appUserId, userId, username, key });
+  if (!appDoc) {
+    throw new ApiError(404, "App user not found.");
+  }
+
+  if (typeof appDoc.clearDeviceRemovalRestriction === "function") {
+    appDoc.clearDeviceRemovalRestriction();
+  } else {
+    Object.assign(appDoc, DEVICE_REMOVAL_CLEAR_FIELDS);
+  }
+  await appDoc.save();
+
+  return new ApiResponse(
+    200,
+    true,
+    "Device removal restriction removed successfully.",
+    {
+      deviceRemoval: appDoc.getDeviceRemovalStatus(new Date()),
     }
   ).send(res);
 });
@@ -1365,7 +1535,7 @@ export const resetAllUsersDevices = asyncHandler(async (req, res) => {
     allowedDevices: [],
   };
   if (clearCooldown) {
-    updateFields.lastDeviceRemovalAt = null;
+    Object.assign(updateFields, DEVICE_REMOVAL_CLEAR_FIELDS);
   }
 
   await AppUser.updateMany({}, { $set: updateFields });
@@ -1670,6 +1840,11 @@ export const addCredits = asyncHandler(async (req, res) => {
 
   appDoc.credit =
     (Number.isFinite(appDoc.credit) ? appDoc.credit : 0) + parseInt(credits, 10);
+  if (typeof appDoc.clearDeviceRemovalRestriction === "function") {
+    appDoc.clearDeviceRemovalRestriction();
+  } else {
+    Object.assign(appDoc, DEVICE_REMOVAL_CLEAR_FIELDS);
+  }
   await appDoc.save();
 
   if (appDoc.userId) {

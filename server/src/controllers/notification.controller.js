@@ -58,6 +58,11 @@ export const getUnreadCount = asyncHandler(async (req, res) => {
 });
 
 export const streamNotifications = asyncHandler(async (req, res) => {
+  // Disable HTTP request/socket timeouts for long-lived SSE streams
+  req.setTimeout?.(0);
+  res.setTimeout?.(0);
+  req.socket?.setTimeout?.(0);
+
   const isAdmin = isUserAdmin(req.user);
   const scope = resolveRequestedScope(req.query.scope, isAdmin);
 

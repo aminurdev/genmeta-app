@@ -40,7 +40,59 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    return new Response(upstreamResponse.body, {
+    const upstreamReader = upstreamResponse.body.getReader();
+    let controllerClosed = false;
+
+    const onAbort = () => {
+      upstreamReader.cancel().catch(() => {});
+    };
+    request.signal.addEventListener("abort", onAbort, { once: true });
+
+    const closeSafely = (
+      controller: ReadableStreamDefaultController<Uint8Array>
+    ) => {
+      if (controllerClosed) return;
+      controllerClosed = true;
+      request.signal.removeEventListener("abort", onAbort);
+      try {
+        controller.close();
+      } catch {
+        // Stream already closed or cancelled
+      }
+    };
+
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (controllerClosed || request.signal.aborted) {
+          await upstreamReader.cancel().catch(() => {});
+          closeSafely(controller);
+          return;
+        }
+
+        try {
+          const { done, value } = await upstreamReader.read();
+          if (done || controllerClosed || request.signal.aborted) {
+            closeSafely(controller);
+            return;
+          }
+          if (value) {
+            controller.enqueue(value);
+          }
+        } catch {
+          // Upstream closed abruptly (e.g. backend restart / ECONNRESET / abort).
+          // End the stream cleanly so Next.js does not throw "failed to pipe response"
+          // and the browser EventSource reconnects automatically.
+          closeSafely(controller);
+        }
+      },
+      async cancel() {
+        controllerClosed = true;
+        request.signal.removeEventListener("abort", onAbort);
+        await upstreamReader.cancel().catch(() => {});
+      },
+    });
+
+    return new Response(stream, {
       status: 200,
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
