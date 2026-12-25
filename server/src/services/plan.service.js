@@ -9,6 +9,7 @@ import { PromoCode } from "../models/promocode.model.js";
 import { PromoCodeRedemption } from "../models/promoCodeRedemption.model.js";
 import { generateAppUserKey } from "../utils/index.js";
 import {
+  FREE_PLAN_CREDITS,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_PRIORITIES,
   PLAN_TYPES,
@@ -87,7 +88,7 @@ class PlanService {
               ? selectedPlan.credit || 0
               : planType === PLAN_TYPES.SUBSCRIPTION
                 ? Infinity
-                : 5,
+                : FREE_PLAN_CREDITS.DAILY_REFRESH,
           maxDevices: defaultMaxDevices,
           isActive: true,
           status: "active",
@@ -160,6 +161,16 @@ class PlanService {
         changedAt: new Date(),
         reason: "upgrade_or_purchase",
       });
+
+      // Purchasing any subscription or credit plan lifts any active device removal restriction
+      if (typeof appUser.clearDeviceRemovalRestriction === "function") {
+        appUser.clearDeviceRemovalRestriction();
+      } else {
+        appUser.lastDeviceRemovalAt = null;
+        appUser.deviceRemovalRestrictedUntil = null;
+        appUser.deviceRemovalRestrictionDays = 0;
+        appUser.deviceRemovalHistory = [];
+      }
 
       await appUser.save({ session });
       console.log(`[PlanService] Updated AppUser for ${user.email} to plan ${selectedPlan.name}`);

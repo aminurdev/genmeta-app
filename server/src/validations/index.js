@@ -226,6 +226,21 @@ export const resetAllUsersDevicesSchema = z.object({
   clearCooldown: z.boolean().optional().default(true),
 });
 
+export const clearDeviceRemovalRestrictionSchema = z
+  .object({
+    appUserId: z.string().trim().optional(),
+    userId: z.string().trim().optional(),
+    username: z.string().trim().optional(),
+    key: z.string().trim().optional(),
+  })
+  .refine(
+    (data) => Boolean(data.userId || data.appUserId || data.username || data.key),
+    {
+      message: "userId, appUserId, or username is required",
+      path: ["userId"],
+    }
+  );
+
 export const updateAllUsersDeviceLimitSchema = z.object({
   maxDevices: z.coerce
     .number()

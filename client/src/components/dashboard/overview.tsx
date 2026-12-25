@@ -174,6 +174,10 @@ export default function Overview() {
     lastDeviceRemovalAt: null,
     nextDeviceRemovalAt: null,
     remainingMs: 0,
+    restrictionDays: 0,
+    nextRestrictionDays: 1,
+    removalsInLast7Days: 0,
+    removalsInLast15Days: 0,
   };
 
   const activeChartData =
@@ -503,7 +507,7 @@ export default function Overview() {
               <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
                 <Clock className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  You casn remov devices after
+                  You can remove a device{" "}
                   <span className="font-medium">
                     {formatRelativeTime(deviceRemoval.nextDeviceRemovalAt)}
                   </span>
@@ -558,8 +562,9 @@ export default function Overview() {
                       }
                       onClick={() => setDeviceToRemove(device)}
                       title={
-                        !deviceRemoval.canRemoveDevice
-                          ? "You can only remove 1 desktop device every 24 hours"
+                        !deviceRemoval.canRemoveDevice &&
+                        deviceRemoval.nextDeviceRemovalAt
+                          ? `You can remove a device ${formatRelativeTime(deviceRemoval.nextDeviceRemovalAt)}`
                           : "Remove desktop device"
                       }
                       className="shrink-0 gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -667,8 +672,7 @@ export default function Overview() {
               <span className="font-semibold text-foreground">
                 {deviceToRemove?.deviceName || "this desktop device"}
               </span>{" "}
-              from your GenMeta desktop license. You can only remove 1 desktop
-              device every 24 hours.
+              from your GenMeta desktop license.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

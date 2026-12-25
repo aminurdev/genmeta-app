@@ -23,7 +23,7 @@ const backupCollectionResultSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { _id: false }
+  { _id: false, suppressReservedKeysWarning: true }
 );
 
 const backupLogSchema = new mongoose.Schema(

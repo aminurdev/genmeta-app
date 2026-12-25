@@ -284,9 +284,16 @@ async function main() {
     let modified = false;
 
     if (args.resetCooldown) {
-      appUser.lastDeviceRemovalAt = null;
+      if (typeof appUser.clearDeviceRemovalRestriction === "function") {
+        appUser.clearDeviceRemovalRestriction();
+      } else {
+        appUser.lastDeviceRemovalAt = null;
+        appUser.deviceRemovalRestrictedUntil = null;
+        appUser.deviceRemovalRestrictionDays = 0;
+        appUser.deviceRemovalHistory = [];
+      }
       modified = true;
-      console.log("Cleared lastDeviceRemovalAt cooldown.");
+      console.log("Cleared device removal restriction and history.");
     }
 
     if (args.remove) {

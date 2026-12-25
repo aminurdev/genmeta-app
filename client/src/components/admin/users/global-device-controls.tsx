@@ -439,7 +439,7 @@ function GlobalDeviceControlsContent({ onClose }: { onClose: () => void }) {
                     }
                   />
                   <span>
-                    Also clear 24-hour self-service device removal cooldowns
+                    Also clear self-service device removal restrictions
                   </span>
                 </label>
               </div>

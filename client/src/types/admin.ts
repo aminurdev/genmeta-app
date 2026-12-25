@@ -174,6 +174,10 @@ export interface AdminDeviceRemovalStatus {
   lastDeviceRemovalAt: string | null;
   nextDeviceRemovalAt: string | null;
   remainingMs: number;
+  restrictionDays?: number;
+  nextRestrictionDays?: number;
+  removalsInLast7Days?: number;
+  removalsInLast15Days?: number;
 }
 
 export type GlobalDeviceLimit = 1 | 2;
@@ -197,6 +201,16 @@ export interface AdminDeviceSettingsResponse {
 
 export interface ResetAllUsersDevicesPayload {
   clearCooldown?: boolean;
+}
+
+export interface ClearDeviceRemovalRestrictionPayload {
+  appUserId?: string;
+  userId?: string;
+  username?: string;
+}
+
+export interface ClearDeviceRemovalRestrictionResponse {
+  deviceRemoval: AdminDeviceRemovalStatus;
 }
 
 export interface ResetAllUsersDevicesResponse {
