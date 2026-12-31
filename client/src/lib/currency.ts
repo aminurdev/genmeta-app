@@ -71,9 +71,10 @@ export function saveCurrency(currency: Currency): void {
  * Uses internal Next.js API route first, falls back to public IP API, then timezone.
  */
 export async function detectVisitorCountry(): Promise<string | null> {
-  // 1. Next.js internal API route (reads CDN headers / server-side lookup)
+  // 1. Next.js internal API route (CDN headers / server-side ip-api.com lookup for visitor IP)
   try {
     const res = await fetch("/api/country", {
+      cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
     if (res.ok) {
@@ -86,9 +87,10 @@ export async function detectVisitorCountry(): Promise<string | null> {
     // Continue to next fallback
   }
 
-  // 2. Client-side fallback to public IP geolocation
+  // 2. Client-side HTTPS fallback (runs in visitor's browser, so it uses visitor's real IP)
   try {
     const res = await fetch("https://api.country.is", {
+      cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
     if (res.ok) {
