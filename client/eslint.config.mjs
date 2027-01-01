@@ -1,23 +1,43 @@
-import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
-import nextTypescript from "eslint-config-next/typescript";
+import js from "@eslint/js";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+import reactHooks from "eslint-plugin-react-hooks";
+import pluginRouter from "@tanstack/eslint-plugin-router";
 
-const eslintConfig = [
-  ...nextCoreWebVitals,
-  ...nextTypescript,
-  {
-    rules: {
-      "react-hooks/set-state-in-effect": "warn",
-    },
-  },
+export default tseslint.config(
   {
     ignores: [
       "node_modules/**",
-      ".next/**",
-      "out/**",
+      ".output/**",
+      ".tanstack/**",
+      "dist/**",
       "build/**",
-      "next-env.d.ts",
+      "src/routeTree.gen.ts",
     ],
   },
-];
-
-export default eslintConfig;
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  ...pluginRouter.configs["flat/recommended"],
+  {
+    files: ["**/*.{ts,tsx,js,jsx,mjs}"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+    plugins: {
+      "react-hooks": reactHooks,
+    },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      "react-hooks/set-state-in-effect": "warn",
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "@typescript-eslint/no-explicit-any": "warn",
+    },
+  }
+);

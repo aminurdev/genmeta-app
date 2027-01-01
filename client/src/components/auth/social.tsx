@@ -1,21 +1,19 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import Image from "next/image";
-import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { sanitizeRedirectPath } from "@/lib/auth-constants";
 
 export default function Social() {
   const [isLoading, setIsLoading] = useState(false);
-  const searchParams = useSearchParams();
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const searchParams = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
   const safeRedirectPath = sanitizeRedirectPath(
-    searchParams?.get("redirectPath"),
+    searchParams.get("redirectPath"),
     "/dashboard"
   );
 
-  const referral = searchParams?.get("ref");
+  const referral = searchParams.get("ref");
 
   useEffect(() => {
     if (referral) {
@@ -45,7 +43,7 @@ export default function Social() {
         </>
       ) : (
         <>
-          <Image
+          <img
             src="/auth/google.svg"
             className="h-4 w-4 shrink-0"
             width={18}

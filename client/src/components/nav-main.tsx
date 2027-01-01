@@ -1,7 +1,7 @@
 "use client";
 
 import { type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 
 import {
@@ -13,7 +13,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
-import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -27,7 +26,7 @@ interface Props {
 }
 
 export function NavMain({ label, items }: Props) {
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (l) => l.pathname });
   const { state, isMobile, setOpenMobile } = useSidebar();
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [clickedItem, setClickedItem] = useState<string | null>(null);
@@ -101,7 +100,7 @@ export function NavMain({ label, items }: Props) {
                 )}
               >
                 <Link 
-                  href={item.url} 
+                  to={item.url as never} 
                   className={cn(
                     "flex items-center gap-3 w-full transition-all duration-300",
                     isCollapsed && !isMobile && "justify-center"

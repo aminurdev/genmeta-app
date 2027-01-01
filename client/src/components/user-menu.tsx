@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import {
   ChevronDown,
   LayoutDashboard,
@@ -134,7 +134,7 @@ export function UserMenu({
         <DropdownMenuGroup>
           <DropdownMenuItem asChild className="cursor-pointer">
             <Link
-              href="/dashboard"
+              to="/dashboard"
               className="flex items-center gap-2.5 py-2 px-2.5 rounded-md"
             >
               <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
@@ -143,7 +143,7 @@ export function UserMenu({
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="cursor-pointer">
             <Link
-              href="/dashboard/profile"
+              to="/dashboard/profile"
               className="flex items-center gap-2.5 py-2 px-2.5 rounded-md"
             >
               <UserIcon className="h-4 w-4 text-muted-foreground" />
@@ -152,7 +152,7 @@ export function UserMenu({
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="cursor-pointer">
             <Link
-              href="/pricing"
+              to="/pricing"
               className="flex items-center justify-between py-2 px-2.5 rounded-md w-full"
             >
               <div className="flex items-center gap-2.5">
@@ -166,7 +166,7 @@ export function UserMenu({
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="cursor-pointer">
             <Link
-              href="/dashboard/referral"
+              to="/dashboard/referral"
               className="flex items-center justify-between py-2 px-2.5 rounded-md w-full"
             >
               <div className="flex items-center gap-2.5">
@@ -180,7 +180,7 @@ export function UserMenu({
           </DropdownMenuItem>{" "}
           <DropdownMenuItem asChild className="cursor-pointer">
             <Link
-              href="/contact"
+              to="/contact"
               className="flex items-center gap-2.5 py-2 px-2.5 rounded-md"
             >
               <LifeBuoy className="h-4 w-4 text-muted-foreground" />
@@ -199,7 +199,7 @@ export function UserMenu({
             <DropdownMenuGroup>
               <DropdownMenuItem asChild className="cursor-pointer">
                 <Link
-                  href="/admin"
+                  to="/admin"
                   className="flex items-center gap-2.5 py-2 px-2.5 rounded-md"
                 >
                   <Shield className="h-4 w-4 text-blue-500" />
@@ -209,7 +209,7 @@ export function UserMenu({
               {user.role === "superAdmin" && (
                 <DropdownMenuItem asChild className="cursor-pointer">
                   <Link
-                    href="/admin/super-admin"
+                    to="/admin/super-admin"
                     className="flex items-center gap-2.5 py-2 px-2.5 rounded-md"
                   >
                     <ShieldAlert className="h-4 w-4 text-amber-500" />

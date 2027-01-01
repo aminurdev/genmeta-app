@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@tanstack/react-router";
 import {
   Card,
   CardContent,
@@ -86,7 +86,7 @@ export function ActiveSessions() {
         if (isCurrent) {
           toast.success("Current session revoked. Signing out...");
           setUser(null);
-          router.replace("/login");
+          await router.navigate({ to: "/login", replace: true });
           return;
         }
         toast.success("Device session revoked.");
@@ -110,7 +110,7 @@ export function ActiveSessions() {
         toast.success("Signed out from all devices.");
         setConfirmLogoutAll(false);
         setUser(null);
-        router.replace("/login");
+        await router.navigate({ to: "/login", replace: true });
       } else {
         toast.error(res.message || "Failed to sign out from all devices.");
         setConfirmLogoutAll(false);

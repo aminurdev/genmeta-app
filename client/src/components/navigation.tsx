@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
-import Link from "next/link";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetTrigger, SheetContent } from "@/components/ui/sheet";
 import { UserMenu } from "./user-menu";
@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { NavLinks, MobileNavLinks } from "./navLinks";
 import { useState, useEffect, useCallback } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/services/auth-services";
 import { useAuth } from "@/components/providers/auth-provider";
 import type { User } from "@/types/user";
@@ -34,7 +33,7 @@ export function Navigation({ propUser }: NavigationProps) {
   const [hasCleared, setHasCleared] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (l) => l.pathname });
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -86,9 +85,9 @@ export function Navigation({ propUser }: NavigationProps) {
     if (result.success) {
       setHasCleared(true);
       setAuthUser(null);
-      router.refresh();
+      await router.invalidate();
       if (pathname !== "/") {
-        router.push("/login");
+        await router.navigate({ to: "/login" });
       }
     } else {
       console.error(result.message);
@@ -122,7 +121,7 @@ export function Navigation({ propUser }: NavigationProps) {
           >
             {/* Logo */}
             <Link
-              href="/"
+              to="/"
               className="flex items-center gap-2.5 transition-opacity hover:opacity-80 focus:outline-hidden"
               aria-label="GenMeta home"
             >
@@ -155,7 +154,7 @@ export function Navigation({ propUser }: NavigationProps) {
                   asChild
                   className="hidden sm:inline-flex h-8 rounded-full px-4 text-muted-foreground hover:text-foreground"
                 >
-                  <Link href="/login">Log in</Link>
+                  <Link to="/login">Log in</Link>
                 </Button>
               )}
 
@@ -164,7 +163,7 @@ export function Navigation({ propUser }: NavigationProps) {
                 size="sm"
                 className="hidden md:inline-flex h-8 gap-1.5 rounded-full px-4"
               >
-                <Link href="/download">
+                <Link to="/download">
                   <WindowsIcon className="h-3.5 w-3.5" />
                   Download
                 </Link>
@@ -238,7 +237,7 @@ export function Navigation({ propUser }: NavigationProps) {
                               className="h-8 justify-start gap-1.5 text-xs font-medium"
                               onClick={closeMobileMenu}
                             >
-                              <Link href="/dashboard">
+                              <Link to="/dashboard">
                                 <LayoutDashboard className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span>Dashboard</span>
                               </Link>
@@ -250,7 +249,7 @@ export function Navigation({ propUser }: NavigationProps) {
                               className="h-8 justify-start gap-1.5 text-xs font-medium"
                               onClick={closeMobileMenu}
                             >
-                              <Link href="/pricing">
+                              <Link to="/pricing">
                                 <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                                 <span>Pricing</span>
                               </Link>
@@ -266,7 +265,7 @@ export function Navigation({ propUser }: NavigationProps) {
                               className="w-full h-8 justify-start gap-2 text-xs font-medium"
                               onClick={closeMobileMenu}
                             >
-                              <Link href="/admin">
+                              <Link to="/admin">
                                 <Shield className="h-3.5 w-3.5 text-blue-500" />
                                 <span>Admin Console</span>
                               </Link>
@@ -304,14 +303,14 @@ export function Navigation({ propUser }: NavigationProps) {
                             className="w-full h-9 rounded-full"
                             onClick={closeMobileMenu}
                           >
-                            <Link href="/login">Log in</Link>
+                            <Link to="/login">Log in</Link>
                           </Button>
                           <Button
                             asChild
                             className="w-full h-9 gap-1.5 rounded-full"
                             onClick={closeMobileMenu}
                           >
-                            <Link href="/download">
+                            <Link to="/download">
                               <WindowsIcon className="h-3.5 w-3.5" />
                               Download free
                             </Link>

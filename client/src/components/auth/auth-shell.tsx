@@ -1,8 +1,7 @@
 "use client";
 
-import React, { Suspense } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import React from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
@@ -12,13 +11,10 @@ interface AuthShellProps {
 }
 
 function SwitchLink({ mode }: { mode: "login" | "signup" | "reset" }) {
-  const searchParams = useSearchParams();
-  const redirect = searchParams?.get("redirectPath");
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const redirect = new URLSearchParams(searchStr).get("redirectPath") || undefined;
 
   if (mode === "login") {
-    const signupHref = redirect
-      ? `/signup?redirectPath=${encodeURIComponent(redirect)}`
-      : "/signup";
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <span className="hidden sm:inline">Don&apos;t have an account?</span>
@@ -28,16 +24,15 @@ function SwitchLink({ mode }: { mode: "login" | "signup" | "reset" }) {
           size="sm"
           className="h-8 rounded-full px-3.5 text-xs font-medium"
         >
-          <Link href={signupHref}>Sign up</Link>
+          <Link to="/signup" search={redirect ? { redirectPath: redirect } : {}}>
+            Sign up
+          </Link>
         </Button>
       </div>
     );
   }
 
   if (mode === "signup") {
-    const loginHref = redirect
-      ? `/login?redirectPath=${encodeURIComponent(redirect)}`
-      : "/login";
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <span className="hidden sm:inline">Already have an account?</span>
@@ -47,15 +42,14 @@ function SwitchLink({ mode }: { mode: "login" | "signup" | "reset" }) {
           size="sm"
           className="h-8 rounded-full px-3.5 text-xs font-medium"
         >
-          <Link href={loginHref}>Log in</Link>
+          <Link to="/login" search={redirect ? { redirectPath: redirect } : {}}>
+            Log in
+          </Link>
         </Button>
       </div>
     );
   }
 
-  const loginHref = redirect
-    ? `/login?redirectPath=${encodeURIComponent(redirect)}`
-    : "/login";
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground">
       <span className="hidden sm:inline">Remember your password?</span>
@@ -65,7 +59,9 @@ function SwitchLink({ mode }: { mode: "login" | "signup" | "reset" }) {
         size="sm"
         className="h-8 rounded-full px-3.5 text-xs font-medium"
       >
-        <Link href={loginHref}>Log in</Link>
+        <Link to="/login" search={redirect ? { redirectPath: redirect } : {}}>
+          Log in
+        </Link>
       </Button>
     </div>
   );
@@ -78,7 +74,7 @@ export function AuthShell({ children, mode }: AuthShellProps) {
         {/* Header */}
         <header className="border-b border-border/60 py-3.5 px-6 md:px-12 flex items-center justify-between">
           <Link
-            href="/"
+            to="/"
             className="flex items-center gap-2.5 transition-opacity hover:opacity-80 focus:outline-hidden"
             aria-label="GenMeta home"
           >
@@ -145,9 +141,7 @@ export function AuthShell({ children, mode }: AuthShellProps) {
           </Link>
 
           <div className="flex items-center gap-3">
-            <Suspense fallback={null}>
-              <SwitchLink mode={mode} />
-            </Suspense>
+            <SwitchLink mode={mode} />
             <ThemeToggle className="h-8 w-8 text-muted-foreground hover:text-foreground" />
           </div>
         </header>
@@ -169,25 +163,25 @@ export function AuthShell({ children, mode }: AuthShellProps) {
           </p>
           <div className="flex items-center gap-5">
             <Link
-              href="/terms"
+              to="/terms"
               className="hover:text-foreground transition-colors"
             >
               Terms
             </Link>
             <Link
-              href="/privacy-policy"
+              to="/privacy-policy"
               className="hover:text-foreground transition-colors"
             >
               Privacy
             </Link>
             <Link
-              href="/refund-policy"
+              to="/refund-policy"
               className="hover:text-foreground transition-colors"
             >
               Refund Policy
             </Link>
             <Link
-              href="/contact"
+              to="/contact"
               className="hover:text-foreground transition-colors"
             >
               Contact

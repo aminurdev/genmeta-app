@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
 import {
   Activity,
@@ -350,13 +350,13 @@ export default function DashboardStats() {
             <span>{isRefreshing ? "Syncing..." : "Refresh"}</span>
           </Button>
           <Button asChild variant="secondary" size="sm" className="gap-1.5">
-            <Link href="/admin/users">
+            <Link to="/admin/users">
               <Users className="h-4 w-4" />
               <span>Users</span>
             </Link>
           </Button>
           <Button asChild size="sm" className="gap-1.5">
-            <Link href="/admin/payments">
+            <Link to="/admin/payments">
               <CreditCard className="h-4 w-4" />
               <span>Payments</span>
             </Link>
@@ -390,7 +390,7 @@ export default function DashboardStats() {
                   variant="outline"
                   className="h-7 text-xs shrink-0 self-start sm:self-auto border-amber-500/30 bg-background/80"
                 >
-                  <Link href="/admin/referral">
+                  <Link to="/admin/referral">
                     Review Payouts
                     <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
                   </Link>
@@ -784,7 +784,7 @@ export default function DashboardStats() {
               size="sm"
               className="gap-1.5 self-start sm:self-auto"
             >
-              <Link href="/admin/payments">
+              <Link to="/admin/payments">
                 View All
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
@@ -1034,7 +1034,7 @@ export default function DashboardStats() {
               size="sm"
               className="w-full justify-between text-xs"
             >
-              <Link href="/admin/referral">
+              <Link to="/admin/referral">
                 <span className="inline-flex items-center gap-2">
                   <Gift className="h-3.5 w-3.5" />
                   Manage Referral Payouts
@@ -1048,7 +1048,7 @@ export default function DashboardStats() {
               size="sm"
               className="w-full justify-between text-xs text-muted-foreground"
             >
-              <Link href="/admin/manage-pricing">
+              <Link to="/admin/manage-pricing">
                 <span className="inline-flex items-center gap-2">
                   <Settings2 className="h-3.5 w-3.5" />
                   Pricing &amp; Promo Codes
@@ -1063,7 +1063,7 @@ export default function DashboardStats() {
                 size="sm"
                 className="w-full justify-between text-xs text-muted-foreground"
               >
-                <Link href="/admin/scheduler">
+                <Link to="/admin/scheduler">
                   <span className="inline-flex items-center gap-2">
                     <Activity className="h-3.5 w-3.5" />
                     Scheduler &amp; Maintenance
@@ -1138,7 +1138,7 @@ export default function DashboardStats() {
                   return profileId ? (
                     <Link
                       key={item._id || index}
-                      href={`/admin/users/${encodeURIComponent(profileId)}`}
+                      to="/admin/users/$userId" params={{ userId: String(profileId) }}
                       className="block"
                     >
                       {rowBody}
@@ -1268,7 +1268,7 @@ export default function DashboardStats() {
                   return item.userId ? (
                     <Link
                       key={item._id || index}
-                      href={`/admin/referral/${item.userId}`}
+                      to="/admin/referral/$userId" params={{ userId: String(item.userId) }}
                       className="block"
                     >
                       {rowBody}

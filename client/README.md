@@ -1,23 +1,23 @@
 # GenMeta: AI-Powered Image Metadata Generator
 
-GenMeta is a full-stack application that automatically generates accurate titles, descriptions, and SEO-optimized keywords for images using advanced AI technology. The application consists of a Next.js frontend and a Node.js/Express backend.
+GenMeta is a full-stack application that automatically generates accurate titles, descriptions, and SEO-optimized keywords for images using advanced AI technology. The application consists of a TanStack Start frontend and a Node.js/Express backend.
 
 ## Project Structure
 
 The project is organized into two main directories:
 
-- **client**: Next.js frontend application
+- **client**: TanStack Start (Vite + Nitro) frontend application
 - **server**: Node.js/Express backend API
 
 ## Client (Frontend)
 
 The client is built with:
 
-- [Next.js 15](https://nextjs.org/) - React framework with App Router
+- [TanStack Start](https://tanstack.com/start) - Full-stack React framework powered by TanStack Router, Vite, and Nitro
+- [TanStack Query](https://tanstack.com/query) - Async state management and SSR query integration
 - [React 19](https://react.dev/) - UI library
-- [Tailwind CSS](https://tailwindcss.com/) - Utility-first CSS framework
+- [Tailwind CSS v4](https://tailwindcss.com/) - Utility-first CSS framework
 - [Radix UI](https://www.radix-ui.com/) - Unstyled, accessible UI components
-- [Authentication](https://next-auth.js.org/) - User authentication
 
 ### Key Features
 
@@ -35,16 +35,20 @@ The client is built with:
 cd client
 
 # Install dependencies
-npm install
+yarn install
 
 # Start development server
-npm run dev
+yarn dev
+
+# Typecheck & lint
+yarn typecheck
+yarn lint
 
 # Build for production
-npm run build
+yarn build
 
 # Start production server
-npm run start
+yarn start
 ```
 
 Visit [http://localhost:3000](http://localhost:3000) to see the application.
@@ -75,7 +79,7 @@ The server is built with:
 cd server
 
 # Install dependencies
-npm install
+yarn install
 
 # Create environment file
 cp .env.sample .env
@@ -84,10 +88,10 @@ cp .env.sample .env
 # Edit .env with your specific configuration
 
 # Start development server
-npm run dev
+yarn dev
 
 # Start production server
-npm start
+yarn start
 ```
 
 ## Environment Setup
@@ -97,16 +101,19 @@ npm start
 Create a `.env.local` file in the client directory with:
 
 ```
-# API Configuration
-NEXT_PUBLIC_API_BASE_URL=http://localhost:3000/api
-
+# Public Client & SSR Environment Variables (Vite uses VITE_ prefix)
+VITE_API_BASE_URL=http://localhost:5000/api/v1
+VITE_APP_URL=http://localhost:3000
 
 # Google Tag Manager (optional)
-NEXT_PUBLIC_GTM_ID=your_gtm_id
+VITE_GTM_ID=
 
-# Token Expiry Configuration
-ACCESS_TOKEN_EXPIRY=1
-REFRESH_TOKEN_EXPIRY=7
+# Token Expiry Configuration (minutes / days)
+VITE_ACCESS_TOKEN_EXPIRY=15
+VITE_REFRESH_TOKEN_EXPIRY=30
+
+# Optional Server-only Override (if backend URL differs inside private network)
+# API_BASE_URL=http://localhost:5000/api/v1
 ```
 
 **Note:** Copy `.env.example` to `.env.local` and update with your actual values. The `.env.local` file is ignored by git for security.

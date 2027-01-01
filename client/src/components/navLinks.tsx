@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Dock,
   DollarSign,
@@ -8,35 +6,34 @@ import {
   PanelLeft,
   ChevronRight,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
-import Link from "next/link";
+import { Link, useLocation } from "@tanstack/react-router";
 
 export function NavLinks() {
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (l) => l.pathname });
 
   const links = [
     {
-      href: "/",
+      to: "/" as const,
       label: "Home",
       icon: <Home className="h-5 w-5 inline-block mr-2" />,
     },
     {
-      href: "/pricing",
+      to: "/pricing" as const,
       label: "Pricing",
       icon: <DollarSign className="h-5 w-5 inline-block mr-1" />,
     },
     {
-      href: "/dashboard",
+      to: "/dashboard" as const,
       label: "Dashboard",
       icon: <PanelLeft className="h-5 w-5 inline-block mr-2" />,
     },
     {
-      href: "/download",
+      to: "/download" as const,
       label: "Get App Free",
       icon: <Laptop className="h-5 w-5 inline-block mr-2" />,
     },
     {
-      href: "/about",
+      to: "/about" as const,
       label: "About Us",
       icon: <Dock className="h-5 w-5 inline-block mr-2" />,
     },
@@ -46,10 +43,10 @@ export function NavLinks() {
     <>
       {links.map((link) => (
         <Link
-          key={link.href}
-          href={link.href}
+          key={link.to}
+          to={link.to}
           className={`inline-flex items-center px-3 py-1.5 text-sm transition-colors rounded-md hover:bg-muted/50 ${
-            pathname === link.href
+            pathname === link.to
               ? "text-foreground font-medium"
               : "text-muted-foreground hover:text-foreground"
           }`}
@@ -61,54 +58,53 @@ export function NavLinks() {
   );
 }
 
-// Mobile-specific navigation component with enhanced UX
 interface MobileNavLinksProps {
   onLinkClick: () => void;
 }
 
 export function MobileNavLinks({ onLinkClick }: MobileNavLinksProps) {
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (l) => l.pathname });
 
   const links = [
     {
-      href: "/",
+      to: "/" as const,
       label: "Home",
       icon: <Home className="h-5 w-5" />,
       description: "Back to homepage",
     },
     {
-      href: "/pricing",
+      to: "/pricing" as const,
       label: "Pricing",
       icon: <DollarSign className="h-5 w-5" />,
       description: "View our plans",
     },
     {
-      href: "/dashboard",
+      to: "/dashboard" as const,
       label: "Dashboard",
       icon: <PanelLeft className="h-5 w-5" />,
       description: "Manage your account",
     },
     {
-      href: "/download",
+      to: "/download" as const,
       label: "Get App Free",
       icon: <Laptop className="h-5 w-5" />,
       description: "Download desktop app",
     },
     {
-      href: "/docs",
-      label: "Docs [Beta]",
+      to: "/about" as const,
+      label: "About Us",
       icon: <Dock className="h-5 w-5" />,
-      description: "Documentation & guides",
+      description: "Learn about GenMeta",
     },
   ];
 
   return (
     <>
       {links.map((link, index) => {
-        const isActive = pathname === link.href;
+        const isActive = pathname === link.to;
         return (
           <div
-            key={link.href}
+            key={link.to}
             className="transform transition-all duration-200 ease-in-out"
             style={{
               animationDelay: `${index * 50}ms`,
@@ -116,7 +112,7 @@ export function MobileNavLinks({ onLinkClick }: MobileNavLinksProps) {
             }}
           >
             <Link
-              href={link.href}
+              to={link.to}
               onClick={onLinkClick}
               className={`group flex items-center justify-between w-full p-3 rounded-lg transition-all duration-200 hover:scale-[0.98] ${
                 isActive
@@ -150,19 +146,6 @@ export function MobileNavLinks({ onLinkClick }: MobileNavLinksProps) {
           </div>
         );
       })}
-
-      <style jsx>{`
-        @keyframes slideInFromRight {
-          from {
-            opacity: 0;
-            transform: translateX(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-      `}</style>
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import {
   ArrowUpRight,
@@ -336,7 +336,7 @@ function CreateAppUserForm({
             Create Another
           </Button>
           <Button asChild onClick={onClose} className="gap-1.5">
-            <Link href={`/admin/users/${profileSlug}`}>
+            <Link to="/admin/users/$userId" params={{ userId: String(profileSlug) }}>
               Open User Profile
               <ArrowUpRight className="h-4 w-4" />
             </Link>

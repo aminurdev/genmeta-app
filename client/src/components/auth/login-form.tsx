@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition, Suspense } from "react";
+import { useMemo, useState, useTransition } from "react";
 import type * as z from "zod";
 import { Input } from "@/components/ui/input";
-import Link from "next/link";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
 import { loginSchema } from "@/schemas";
@@ -23,14 +23,14 @@ import Social from "./social";
 import { loginUser, resendVerificationEmail } from "@/services/auth-services";
 import { useAuth } from "@/components/providers/auth-provider";
 import { sanitizeRedirectPath } from "@/lib/auth-constants";
-import { useRouter, useSearchParams } from "next/navigation";
 
 const LoginForm = () => {
-  const searchParams = useSearchParams();
-  const redirect = searchParams?.get("redirectPath");
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const searchParams = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
+  const redirect = searchParams.get("redirectPath");
   const safeRedirect = sanitizeRedirectPath(redirect, "/dashboard");
-  const errorMessage = searchParams?.get("error");
-  const message = searchParams?.get("message") ?? "";
+  const errorMessage = searchParams.get("error");
+  const message = searchParams.get("message") ?? "";
 
   const [error, setError] = useState<string | undefined>(
     errorMessage ?? undefined
@@ -66,8 +66,8 @@ const LoginForm = () => {
           } else {
             await refreshUser();
           }
-          router.replace(safeRedirect);
-          router.refresh();
+          await router.navigate({ href: safeRedirect, replace: true });
+          await router.invalidate();
         } else {
           setError(res?.message || "Invalid email or password");
           if (res?.code === "EMAIL_NOT_VERIFIED") {
@@ -92,13 +92,12 @@ const LoginForm = () => {
       await resendVerificationEmail(unverifiedEmail);
     } finally {
       setIsResending(false);
-      router.push(`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`);
+      await router.navigate({
+        to: "/verify-email",
+        search: { email: unverifiedEmail },
+      });
     }
   };
-
-  const signupHref = redirect
-    ? `/signup?redirectPath=${encodeURIComponent(safeRedirect)}`
-    : "/signup";
 
   return (
     <div className="w-full rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
@@ -164,7 +163,7 @@ const LoginForm = () => {
                     Password
                   </FormLabel>
                   <Link
-                    href="/reset-password"
+                    to="/reset-password"
                     className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors"
                   >
                     Forgot password?
@@ -248,7 +247,8 @@ const LoginForm = () => {
       <p className="mt-6 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}
         <Link
-          href={signupHref}
+          to="/signup"
+          search={redirect ? { redirectPath: safeRedirect } : {}}
           className="font-medium text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
         >
           Sign up
@@ -259,14 +259,14 @@ const LoginForm = () => {
       <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground/80">
         By continuing, you agree to our{" "}
         <Link
-          href="/terms"
+          to="/terms"
           className="underline underline-offset-2 hover:text-foreground transition-colors"
         >
           Terms
         </Link>{" "}
         and{" "}
         <Link
-          href="/privacy-policy"
+          to="/privacy-policy"
           className="underline underline-offset-2 hover:text-foreground transition-colors"
         >
           Privacy Policy
@@ -277,34 +277,4 @@ const LoginForm = () => {
   );
 };
 
-function LoginFormSkeleton() {
-  return (
-    <div className="w-full rounded-2xl border border-border bg-card p-6 sm:p-8 animate-pulse space-y-6">
-      <div className="space-y-2">
-        <div className="h-6 w-36 rounded bg-muted" />
-        <div className="h-4 w-56 rounded bg-muted" />
-      </div>
-      <div className="h-11 w-full rounded-full bg-muted" />
-      <div className="h-px w-full bg-border" />
-      <div className="space-y-4">
-        <div className="space-y-1.5">
-          <div className="h-3.5 w-20 rounded bg-muted" />
-          <div className="h-11 w-full rounded-lg bg-muted" />
-        </div>
-        <div className="space-y-1.5">
-          <div className="h-3.5 w-16 rounded bg-muted" />
-          <div className="h-11 w-full rounded-lg bg-muted" />
-        </div>
-        <div className="h-11 w-full rounded-full bg-muted pt-2" />
-      </div>
-    </div>
-  );
-}
-
-export default function LoginFormWrapper() {
-  return (
-    <Suspense fallback={<LoginFormSkeleton />}>
-      <LoginForm />
-    </Suspense>
-  );
-}
+export default LoginForm;

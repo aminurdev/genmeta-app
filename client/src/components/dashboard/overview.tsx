@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import {
   useOverviewQuery,
@@ -229,14 +229,14 @@ export default function Overview() {
           </Button>
 
           <Button asChild variant="secondary" size="sm" className="gap-2">
-            <Link href="/download">
+            <Link to="/download">
               <Download className="h-4 w-4" />
               Download App
             </Link>
           </Button>
 
           <Button asChild size="sm" className="gap-2">
-            <Link href="/pricing">
+            <Link to="/pricing">
               <Sparkles className="h-4 w-4" />
               Upgrade Plan
             </Link>
@@ -267,7 +267,7 @@ export default function Overview() {
                     : "Permanent quota"}
               </span>
               <Link
-                href="/pricing"
+                to="/pricing"
                 className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"
               >
                 Manage <ArrowUpRight className="h-3 w-3" />
@@ -469,7 +469,7 @@ export default function Overview() {
               variant="outline"
               className="w-full justify-between text-xs font-medium"
             >
-              <Link href="/dashboard/profile">
+              <Link to="/dashboard/profile">
                 <span>View Account Profile</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
@@ -479,7 +479,7 @@ export default function Overview() {
               variant="ghost"
               className="w-full justify-between text-xs text-muted-foreground"
             >
-              <Link href="/dashboard/referral">
+              <Link to="/dashboard/referral">
                 <span>Referral Partner Hub</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>

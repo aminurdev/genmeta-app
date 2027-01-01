@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/services/constants";
@@ -166,7 +166,7 @@ export default function Profile() {
             Refresh
           </Button>
           <Button asChild size="sm" className="gap-2">
-            <Link href="/pricing">
+            <Link to="/pricing">
               <Sparkles className="h-4 w-4" />
               Manage Plan
             </Link>
@@ -273,7 +273,7 @@ export default function Profile() {
                     : "Permanent quota"}
               </span>
               <Link
-                href="/pricing"
+                to="/pricing"
                 className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"
               >
                 Upgrade <ArrowUpRight className="h-3 w-3" />
@@ -361,7 +361,7 @@ export default function Profile() {
             <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
               <span>{security.activeSessionsCount} active web sessions</span>
               <Link
-                href="/dashboard"
+                to="/dashboard"
                 className="text-primary hover:underline font-medium inline-flex items-center gap-0.5"
               >
                 Devices <ArrowUpRight className="h-3 w-3" />
@@ -460,7 +460,7 @@ export default function Profile() {
               <div className="flex items-center justify-between gap-4">
                 <span className="text-muted-foreground">Desktop Devices</span>
                 <Link
-                  href="/dashboard"
+                  to="/dashboard"
                   className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 >
                   <span>

@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -53,10 +52,11 @@ const calculatePasswordStrength = (password: string) => {
 
 function ResetPasswordContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const searchParams = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
 
-  const stepParam = searchParams?.get("step");
-  const emailParam = searchParams?.get("email") || "";
+  const stepParam = searchParams.get("step");
+  const emailParam = searchParams.get("email") || "";
   const parsedStep = stepParam ? Number.parseInt(stepParam, 10) : 1;
 
   const [email, setEmail] = useState(emailParam);
@@ -85,7 +85,7 @@ function ResetPasswordContent() {
   const otpInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (resendTimer > 0) {
       interval = setInterval(() => {
         setResendTimer((prev) => prev - 1);
@@ -107,7 +107,11 @@ function ResetPasswordContent() {
     if (email && (step === 2 || step === 3)) {
       params.set("email", email);
     }
-    router.replace(`/reset-password?${params.toString()}`, { scroll: false });
+    router.navigate({
+      href: `/reset-password?${params.toString()}`,
+      replace: true,
+      resetScroll: false,
+    });
   }, [step, email, router]);
 
   // Request OTP (Step 1)
@@ -348,7 +352,7 @@ function ResetPasswordContent() {
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Remember your password?{" "}
             <Link
-              href="/login"
+              to="/login"
               className="font-medium text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
             >
               Log in
@@ -358,7 +362,7 @@ function ResetPasswordContent() {
           <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground/80">
             Need help?{" "}
             <Link
-              href="/contact"
+              to="/contact"
               className="underline underline-offset-2 hover:text-foreground transition-colors"
             >
               Contact support
@@ -700,7 +704,7 @@ function ResetPasswordContent() {
             asChild
             className="group w-full h-11 rounded-full font-medium mt-6 gap-2"
           >
-            <Link href="/login">
+            <Link to="/login">
               <span>Continue to log in</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
@@ -711,29 +715,6 @@ function ResetPasswordContent() {
   );
 }
 
-function ResetPasswordSkeleton() {
-  return (
-    <div className="w-full rounded-2xl border border-border bg-card p-6 sm:p-8 animate-pulse space-y-6">
-      <div className="mx-auto h-12 w-12 rounded-full bg-muted" />
-      <div className="space-y-2 text-center">
-        <div className="mx-auto h-6 w-44 rounded bg-muted" />
-        <div className="mx-auto h-4 w-60 rounded bg-muted" />
-      </div>
-      <div className="space-y-4 pt-2">
-        <div className="space-y-1.5">
-          <div className="h-3.5 w-20 rounded bg-muted" />
-          <div className="h-11 w-full rounded-lg bg-muted" />
-        </div>
-        <div className="h-11 w-full rounded-full bg-muted pt-2" />
-      </div>
-    </div>
-  );
-}
-
 export default function EmailVerification() {
-  return (
-    <Suspense fallback={<ResetPasswordSkeleton />}>
-      <ResetPasswordContent />
-    </Suspense>
-  );
+  return <ResetPasswordContent />;
 }

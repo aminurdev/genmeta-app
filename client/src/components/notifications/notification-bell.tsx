@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@tanstack/react-router";
 import {
   Bell,
   Check,
@@ -42,7 +41,9 @@ export function NotificationBell({ scope, className }: NotificationBellProps) {
   const [filterTab, setFilterTab] = useState<"all" | "unread">("all");
 
   const centerPath =
-    scope === "admin" ? "/admin/notifications" : "/dashboard/notifications";
+    scope === "admin"
+      ? ("/admin/notifications" as const)
+      : ("/dashboard/notifications" as const);
 
   const { isConnected } = useNotificationStream({
     scope,
@@ -97,7 +98,7 @@ export function NotificationBell({ scope, className }: NotificationBellProps) {
     }
     if (item.actionUrl) {
       setOpen(false);
-      router.push(item.actionUrl);
+      router.navigate({ href: item.actionUrl });
     }
   };
 
@@ -182,7 +183,8 @@ export function NotificationBell({ scope, className }: NotificationBellProps) {
               title="Notification preferences"
             >
               <Link
-                href={`${centerPath}?tab=preferences`}
+                to={centerPath}
+                search={{ tab: "preferences" } as never}
                 onClick={() => setOpen(false)}
               >
                 <Settings className="h-3.5 w-3.5" />
@@ -303,7 +305,7 @@ export function NotificationBell({ scope, className }: NotificationBellProps) {
             size="sm"
             className="w-full h-7 text-xs font-medium text-muted-foreground hover:text-foreground justify-center"
           >
-            <Link href={centerPath} onClick={() => setOpen(false)}>
+            <Link to={centerPath} onClick={() => setOpen(false)}>
               View all notifications
             </Link>
           </Button>

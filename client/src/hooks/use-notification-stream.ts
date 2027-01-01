@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/services/constants";
@@ -145,7 +145,8 @@ export function useNotificationStream({
             const actionOpt = notif.actionUrl
               ? {
                   label: notif.actionLabel || "View",
-                  onClick: () => routerRef.current.push(notif.actionUrl!),
+                  onClick: () =>
+                    routerRef.current.navigate({ href: notif.actionUrl! }),
                 }
               : undefined;
 

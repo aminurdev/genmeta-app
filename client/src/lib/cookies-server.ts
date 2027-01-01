@@ -1,6 +1,9 @@
-"use server";
-
-import { cookies } from "next/headers";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import {
+  deleteCookie,
+  getCookie,
+  getRequestHeader,
+} from "@tanstack/react-start/server";
 import {
   ACCESS_COOKIE_NAME,
   LEGACY_COOKIE_NAMES,
@@ -8,25 +11,39 @@ import {
   SESSION_HINT_COOKIE_NAME,
 } from "./auth-constants";
 
-export async function getServerCookieHeader(): Promise<string> {
-  const cookieStore = await cookies();
-  return cookieStore.toString();
-}
+export const getServerCookieHeader = createIsomorphicFn()
+  .server(async (): Promise<string> => {
+    try {
+      return getRequestHeader("cookie") ?? "";
+    } catch {
+      return "";
+    }
+  })
+  .client(async (): Promise<string> => "");
 
-export async function hasServerAuthCookies(): Promise<boolean> {
-  const cookieStore = await cookies();
-  return Boolean(
-    cookieStore.get(ACCESS_COOKIE_NAME)?.value ||
-      cookieStore.get(REFRESH_COOKIE_NAME)?.value
-  );
-}
+export const hasServerAuthCookies = createIsomorphicFn()
+  .server(async (): Promise<boolean> => {
+    try {
+      return Boolean(
+        getCookie(ACCESS_COOKIE_NAME) || getCookie(REFRESH_COOKIE_NAME)
+      );
+    } catch {
+      return false;
+    }
+  })
+  .client(async (): Promise<boolean> => false);
 
-export async function deleteServerTokens(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(ACCESS_COOKIE_NAME);
-  cookieStore.delete(REFRESH_COOKIE_NAME);
-  cookieStore.delete(SESSION_HINT_COOKIE_NAME);
-  for (const name of LEGACY_COOKIE_NAMES) {
-    cookieStore.delete(name);
-  }
-}
+export const deleteServerTokens = createIsomorphicFn()
+  .server(async (): Promise<void> => {
+    try {
+      deleteCookie(ACCESS_COOKIE_NAME);
+      deleteCookie(REFRESH_COOKIE_NAME);
+      deleteCookie(SESSION_HINT_COOKIE_NAME);
+      for (const name of LEGACY_COOKIE_NAMES) {
+        deleteCookie(name);
+      }
+    } catch {
+      // Non-fatal outside request context
+    }
+  })
+  .client(async (): Promise<void> => {});

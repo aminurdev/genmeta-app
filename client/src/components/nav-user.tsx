@@ -20,11 +20,10 @@ import {
 import { useSidebar } from "./ui/sidebar";
 import { logout } from "@/services/auth-services";
 import { useAuth } from "@/components/providers/auth-provider";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@tanstack/react-router";
 import { User } from "@/types/user";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import Link from "next/link";
 
 interface Props {
   user?: User;
@@ -51,8 +50,8 @@ export function NavUser({ user }: Props) {
     const result = await logout();
     if (result.success) {
       setAuthUser(null);
-      router.push("/login");
-      router.refresh();
+      await router.navigate({ to: "/login" });
+      await router.invalidate();
     } else {
       console.error(result.message);
     }
@@ -113,7 +112,7 @@ export function NavUser({ user }: Props) {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                     <Link
-                      href="/dashboard/profile"
+                      to="/dashboard/profile"
                       className="flex items-center gap-2 cursor-pointer"
                     >
                       <UserIcon className="h-4 w-4" />
@@ -224,7 +223,7 @@ export function NavUser({ user }: Props) {
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link
-              href="/dashboard/profile"
+              to="/dashboard/profile"
               className="flex items-center gap-2 cursor-pointer"
             >
               <UserIcon className="h-4 w-4" />

@@ -2,7 +2,7 @@
 
 import type React from "react";
 
-import { useState, useEffect, Suspense } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   Check,
   Sparkles,
@@ -18,7 +18,7 @@ import {
   ArrowRight,
   Download,
   Star,
-  Infinity,
+  Infinity as InfinityIcon,
   BarChart3,
   ImageIcon,
   Repeat,
@@ -42,11 +42,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import Image from "next/image";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-// Removed getBaseApi import to prevent server component errors
 
 // Define types for better type safety
 type BillingCycle = "monthly" | "yearly" | "quarterly";
@@ -117,10 +114,10 @@ interface FaqItem {
   answer: string;
 }
 
-// Component that uses useSearchParams, to be wrapped in Suspense
 const PricingContent = () => {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
-  const searchParams = useSearchParams();
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const searchParams = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const router = useRouter();
 
@@ -146,11 +143,9 @@ const PricingContent = () => {
 
   // Parse error message from URL if present
   useEffect(() => {
-    if (searchParams) {
-      const message = searchParams.get("message");
-      if (message) {
-        setErrorMessage(decodeURIComponent(message));
-      }
+    const message = searchParams.get("message");
+    if (message) {
+      setErrorMessage(decodeURIComponent(message));
     }
   }, [searchParams]);
 
@@ -159,8 +154,7 @@ const PricingContent = () => {
     const fetchPricingData = async () => {
       try {
         setIsLoading(true);
-        const baseApi = process.env.NEXT_PUBLIC_API_BASE_URL;
-        const response = await fetch(`${baseApi}/plans/pricing-data`);
+        const response = await fetch("/api/v1/plans/pricing-data");
         const result = (await response.json()) as PricingResponse;
 
         if (result.success && result.data) {
@@ -233,7 +227,7 @@ const PricingContent = () => {
       free: "Limited (5 per batch)",
       premium: "Unlimited",
       freeIcon: <X className="h-4 w-4" />,
-      premiumIcon: <Infinity className="h-4 w-4" />,
+      premiumIcon: <InfinityIcon className="h-4 w-4" />,
       highlight: true,
     },
     {
@@ -257,7 +251,7 @@ const PricingContent = () => {
       free: "Limited",
       premium: "Unlimited",
       freeIcon: <X className="h-4 w-4" />,
-      premiumIcon: <Infinity className="h-4 w-4" />,
+      premiumIcon: <InfinityIcon className="h-4 w-4" />,
       highlight: true,
     },
     {
@@ -345,7 +339,7 @@ const PricingContent = () => {
   ];
 
   const handlePurchase = (id: string, type: string) => {
-    router.push(`/cart/${id}?type=${type}`);
+    router.navigate({ to: "/cart", search: { planId: id, planType: type } });
   };
 
   // In the PricingContent component, wrap the main content with a loading check:
@@ -469,7 +463,7 @@ const PricingContent = () => {
                   className="w-full text-xs text-muted-foreground"
                   asChild
                 >
-                  <Link href="#feature-comparison">View all features</Link>
+                  <a href="#feature-comparison">View all features</a>
                 </Button>
               </div>
             </CardContent>
@@ -480,7 +474,7 @@ const PricingContent = () => {
                 size="lg"
                 asChild
               >
-                <Link href="/get-app">
+                <Link to="/download">
                   <Download className="mr-2 h-4 w-4" />
                   Download Free Trial
                 </Link>
@@ -567,7 +561,7 @@ const PricingContent = () => {
                   className="w-full text-xs text-violet-600 dark:text-violet-400"
                   asChild
                 >
-                  <Link href="#feature-comparison">View all features</Link>
+                  <a href="#feature-comparison">View all features</a>
                 </Button>
               </div>
             </CardContent>
@@ -686,7 +680,7 @@ const PricingContent = () => {
               className="px-8 border-violet-200 dark:border-violet-800 hover:bg-violet-50 dark:hover:bg-violet-900/30"
               asChild
             >
-              <Link href="/get-app">Try for Free</Link>
+              <Link to="/download">Try for Free</Link>
             </Button>
           </div>
         </div>
@@ -754,7 +748,7 @@ const PricingContent = () => {
 
             <div className="overflow-hidden rounded-xl border border-violet-200 dark:border-violet-800 bg-linear-to-b from-background to-violet-50/50 dark:from-background dark:to-violet-950/20 p-2 shadow-lg">
               <div className="overflow-hidden rounded-lg">
-                <Image
+                <img
                   src="/Assets/app.png"
                   alt="GenMeta Desktop App Preview"
                   width={2000}
@@ -870,7 +864,7 @@ const PricingContent = () => {
                   className="w-full sm:w-auto px-8 border-violet-200 dark:border-violet-800 hover:bg-violet-50 dark:hover:bg-violet-900/30"
                   asChild
                 >
-                  <Link href="/get-app">Try for Free</Link>
+                  <Link to="/download">Try for Free</Link>
                 </Button>
               </div>
 
@@ -885,25 +879,8 @@ const PricingContent = () => {
   );
 };
 
-// Loading component to show while the content loads
-const PricingLoading = () => {
-  return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <div className="text-center space-y-4">
-        <Laptop className="h-12 w-12 text-violet-600 dark:text-violet-400 mx-auto animate-pulse" />
-        <h2 className="text-2xl font-medium">Loading pricing information...</h2>
-      </div>
-    </div>
-  );
-};
-
-// Main component that wraps PricingContent in a Suspense boundary
 const PricingPage = () => {
-  return (
-    <Suspense fallback={<PricingLoading />}>
-      <PricingContent />
-    </Suspense>
-  );
+  return <PricingContent />;
 };
 
 export default PricingPage;

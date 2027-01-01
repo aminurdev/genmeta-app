@@ -1,15 +1,46 @@
-import type { Metadata } from "next";
+import { ENV } from "./env";
 
-export const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://genmeta.app";
+export const SITE_URL = ENV.appUrl || "https://genmeta.app";
 export const SITE_NAME = "GenMeta";
 
 export interface CreateMetadataOptions {
   title: string;
   description: string;
-  path: string;
+  path?: string;
   keywords?: string[];
   image?: string;
   noIndex?: boolean;
+  /** Skip appending "| GenMeta" template suffix when title already includes brand */
+  absoluteTitle?: boolean;
+}
+
+export interface RouteHeadConfig {
+  meta: Array<Record<string, string | undefined>>;
+  links?: Array<Record<string, string | undefined>>;
+}
+
+const DEFAULT_KEYWORDS = [
+  "AI metadata generator",
+  "stock metadata generator",
+  "microstock metadata generator",
+  "stock photo keyword generator",
+  "AI stock photo metadata generator",
+  "microstock keyword generator",
+  "Adobe Stock keyword generator",
+  "Shutterstock keyword generator",
+  "Freepik metadata generator",
+  "stock video keyword generator",
+  "vector metadata generator",
+  "bulk metadata generator",
+  "IPTC metadata generator",
+  "XMP metadata generator",
+];
+
+function formatTitle(title: string, absoluteTitle?: boolean): string {
+  if (absoluteTitle || title.includes(SITE_NAME)) {
+    return title;
+  }
+  return `${title} | ${SITE_NAME}`;
 }
 
 export function createMetadata({
@@ -19,72 +50,56 @@ export function createMetadata({
   keywords = [],
   image = "/Assets/app-dark.png",
   noIndex = false,
-}: CreateMetadataOptions): Metadata {
-  const canonicalUrl = `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
-  const imageUrl = image.startsWith("http") ? image : `${SITE_URL}${image.startsWith("/") ? image : `/${image}`}`;
+  absoluteTitle = false,
+}: CreateMetadataOptions): RouteHeadConfig {
+  const fullTitle = formatTitle(title, absoluteTitle);
+  const canonicalUrl = path
+    ? `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`
+    : undefined;
+  const imageUrl = image.startsWith("http")
+    ? image
+    : `${SITE_URL}${image.startsWith("/") ? image : `/${image}`}`;
 
-  const defaultKeywords = [
-    "AI metadata generator",
-    "stock metadata generator",
-    "microstock metadata generator",
-    "stock photo keyword generator",
-    "AI stock photo metadata generator",
-    "microstock keyword generator",
-    "Adobe Stock keyword generator",
-    "Shutterstock keyword generator",
-    "Freepik metadata generator",
-    "stock video keyword generator",
-    "vector metadata generator",
-    "bulk metadata generator",
-    "IPTC metadata generator",
-    "XMP metadata generator",
+  const mergedKeywords = Array.from(new Set([...keywords, ...DEFAULT_KEYWORDS]));
+
+  const meta: Array<Record<string, string | undefined>> = [
+    { title: fullTitle },
+    { name: "description", content: description },
+    { name: "keywords", content: mergedKeywords.join(", ") },
+    {
+      name: "robots",
+      content: noIndex
+        ? "noindex, nofollow"
+        : "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1",
+    },
+    { property: "og:title", content: fullTitle },
+    { property: "og:description", content: description },
+    { property: "og:site_name", content: SITE_NAME },
+    { property: "og:locale", content: "en_US" },
+    { property: "og:type", content: "website" },
+    { property: "og:image", content: imageUrl },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { property: "og:image:alt", content: fullTitle },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: fullTitle },
+    { name: "twitter:description", content: description },
+    { name: "twitter:image", content: imageUrl },
+    { name: "twitter:creator", content: "@genmeta_app" },
   ];
 
-  const mergedKeywords = Array.from(new Set([...keywords, ...defaultKeywords]));
+  if (canonicalUrl) {
+    meta.push({ property: "og:url", content: canonicalUrl });
+  }
+
+  const links: Array<Record<string, string | undefined>> = [];
+  if (canonicalUrl) {
+    links.push({ rel: "canonical", href: canonicalUrl });
+  }
 
   return {
-    title,
-    description,
-    keywords: mergedKeywords,
-    alternates: {
-      canonical: canonicalUrl,
-    },
-    openGraph: {
-      title,
-      description,
-      url: canonicalUrl,
-      siteName: SITE_NAME,
-      images: [
-        {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: title,
-        },
-      ],
-      locale: "en_US",
-      type: "website",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [imageUrl],
-      creator: "@genmeta_app",
-    },
-    robots: noIndex
-      ? { index: false, follow: false }
-      : {
-          index: true,
-          follow: true,
-          googleBot: {
-            index: true,
-            follow: true,
-            "max-video-preview": -1,
-            "max-image-preview": "large",
-            "max-snippet": -1,
-          },
-        },
+    meta,
+    ...(links.length > 0 ? { links } : {}),
   };
 }
 

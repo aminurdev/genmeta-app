@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, ChevronRight, Lock, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -92,7 +92,7 @@ export function LandingPageLayout({
       <div className="mx-auto max-w-325 md:border-x">
         {/* Breadcrumb nav */}
         <div className="flex items-center justify-center gap-2 border-b px-6 py-3 text-xs text-muted-foreground md:px-12">
-          <Link href="/" className="transition-colors hover:text-foreground">
+          <Link to="/" className="transition-colors hover:text-foreground">
             Home
           </Link>
           <ChevronRight className="h-3 w-3" />
@@ -135,7 +135,7 @@ export function LandingPageLayout({
                 </a>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-11 rounded-full px-6">
-                <Link href="/pricing">View pricing</Link>
+                <Link to="/pricing">View pricing</Link>
               </Button>
             </div>
 
@@ -251,7 +251,7 @@ export function LandingPageLayout({
               </p>
             </div>
             <Button asChild variant="outline" className="h-10 rounded-full px-5 shrink-0">
-              <Link href="/download">Download Free</Link>
+              <Link to="/download">Download Free</Link>
             </Button>
           </div>
         </section>
@@ -307,7 +307,7 @@ export function LandingPageLayout({
                 .map((page, idx) => (
                   <Link
                     key={idx}
-                    href={page.href}
+                    to={page.href as never}
                     className="group rounded-xl border bg-background p-5 transition-colors hover:border-foreground/30 hover:bg-muted/20"
                   >
                     <div className="flex items-center justify-between text-sm font-medium">
@@ -344,7 +344,7 @@ export function LandingPageLayout({
                 </a>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-11 rounded-full px-6">
-                <Link href="/pricing">View Pricing</Link>
+                <Link to="/pricing">View Pricing</Link>
               </Button>
             </div>
           </div>

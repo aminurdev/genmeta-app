@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
+import { ENV } from "@/lib/env";
 
 export const useBaseUrl = () => {
-  const [baseUrl, setBaseUrl] = useState(
-    process.env.NEXT_PUBLIC_APP_URL || "https://genmeta.app"
-  );
+  const [baseUrl, setBaseUrl] = useState(ENV.appUrl || "https://genmeta.app");
 
   useEffect(() => {
     if (typeof window !== "undefined") {

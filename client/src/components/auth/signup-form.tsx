@@ -1,10 +1,10 @@
 "use client";
 
 import type React from "react";
-import { useState, useTransition, Suspense, useRef, useEffect } from "react";
+import { useMemo, useState, useTransition, useRef, useEffect } from "react";
 import type * as z from "zod";
 import { Input } from "@/components/ui/input";
-import Link from "next/link";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,7 +40,6 @@ import {
 } from "@/services/auth-services";
 import { useAuth } from "@/components/providers/auth-provider";
 import { sanitizeRedirectPath } from "@/lib/auth-constants";
-import { useRouter, useSearchParams } from "next/navigation";
 
 const calculatePasswordStrength = (password: string) => {
   let score = 0;
@@ -92,17 +91,18 @@ const generateSecurePassword = () => {
 
 const SignUpForm = () => {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const searchParams = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
   const { setUser, refreshUser } = useAuth();
   const [error, setError] = useState<string | undefined>("");
   const [success, setSuccess] = useState<string | undefined>("");
   const [isShow, setIsShow] = useState<boolean>(false);
   const [isPending, setTransition] = useTransition();
   const [showEmailVerification, setShowEmailVerification] = useState<boolean>(
-    searchParams?.get("step") === "verify"
+    searchParams.get("step") === "verify"
   );
   const [userEmail, setUserEmail] = useState<string>(
-    searchParams?.get("email") || ""
+    searchParams.get("email") || ""
   );
   const [otp, setOtp] = useState<string>("");
   const [otpError, setOtpError] = useState<string>("");
@@ -117,11 +117,9 @@ const SignUpForm = () => {
     checks: Record<string, boolean>;
   } | null>(null);
 
-  const referral = searchParams?.get("ref");
-  const safeRedirect = sanitizeRedirectPath(
-    searchParams?.get("redirectPath"),
-    "/dashboard"
-  );
+  const referral = searchParams.get("ref");
+  const redirectParam = searchParams.get("redirectPath");
+  const safeRedirect = sanitizeRedirectPath(redirectParam, "/dashboard");
 
   useEffect(() => {
     if (referral) {
@@ -139,7 +137,7 @@ const SignUpForm = () => {
   };
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (resendTimer > 0) {
       interval = setInterval(() => {
         setResendTimer((prev) => prev - 1);
@@ -164,22 +162,31 @@ const SignUpForm = () => {
   });
 
   const updateUrlForVerification = (email: string) => {
-    const params = new URLSearchParams(searchParams?.toString());
+    const params = new URLSearchParams(searchParams.toString());
     params.set("step", "verify");
     params.set("email", email);
     params.delete("token");
     if (referral) {
       params.set("ref", referral);
     }
-    router.replace(`?${params.toString()}`, { scroll: false });
+    router.navigate({
+      href: `/signup?${params.toString()}`,
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const clearVerificationFromUrl = () => {
-    const params = new URLSearchParams(searchParams?.toString());
+    const params = new URLSearchParams(searchParams.toString());
     params.delete("step");
     params.delete("email");
     params.delete("token");
-    router.replace(`?${params.toString()}`, { scroll: false });
+    const qs = params.toString();
+    router.navigate({
+      href: qs ? `/signup?${qs}` : "/signup",
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const onSubmit = async (values: z.infer<typeof signUpSchema>) => {
@@ -233,8 +240,8 @@ const SignUpForm = () => {
           await refreshUser();
         }
         clearVerificationFromUrl();
-        router.replace(safeRedirect);
-        router.refresh();
+        await router.navigate({ href: safeRedirect, replace: true });
+        await router.invalidate();
       } else {
         setOtpError(result.message || "Invalid verification code");
       }
@@ -282,10 +289,6 @@ const SignUpForm = () => {
       verifyOtp();
     }
   };
-
-  const loginHref = searchParams?.get("redirectPath")
-    ? `/login?redirectPath=${encodeURIComponent(safeRedirect)}`
-    : "/login";
 
   if (showEmailVerification) {
     return (
@@ -627,7 +630,8 @@ const SignUpForm = () => {
       <p className="mt-6 text-center text-xs text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href={loginHref}
+          to="/login"
+          search={redirectParam ? { redirectPath: safeRedirect } : {}}
           className="font-medium text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
         >
           Log in
@@ -637,14 +641,14 @@ const SignUpForm = () => {
       <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground/80">
         By creating an account, you agree to our{" "}
         <Link
-          href="/terms"
+          to="/terms"
           className="underline underline-offset-2 hover:text-foreground transition-colors"
         >
           Terms
         </Link>{" "}
         and{" "}
         <Link
-          href="/privacy-policy"
+          to="/privacy-policy"
           className="underline underline-offset-2 hover:text-foreground transition-colors"
         >
           Privacy Policy
@@ -655,38 +659,4 @@ const SignUpForm = () => {
   );
 };
 
-function SignUpFormSkeleton() {
-  return (
-    <div className="w-full rounded-2xl border border-border bg-card p-6 sm:p-8 animate-pulse space-y-6">
-      <div className="space-y-2">
-        <div className="h-6 w-44 rounded bg-muted" />
-        <div className="h-4 w-60 rounded bg-muted" />
-      </div>
-      <div className="h-11 w-full rounded-full bg-muted" />
-      <div className="h-px w-full bg-border" />
-      <div className="space-y-4">
-        <div className="space-y-1.5">
-          <div className="h-3.5 w-20 rounded bg-muted" />
-          <div className="h-11 w-full rounded-lg bg-muted" />
-        </div>
-        <div className="space-y-1.5">
-          <div className="h-3.5 w-24 rounded bg-muted" />
-          <div className="h-11 w-full rounded-lg bg-muted" />
-        </div>
-        <div className="space-y-1.5">
-          <div className="h-3.5 w-16 rounded bg-muted" />
-          <div className="h-11 w-full rounded-lg bg-muted" />
-        </div>
-        <div className="h-11 w-full rounded-full bg-muted pt-2" />
-      </div>
-    </div>
-  );
-}
-
-export default function SignUpFormWrapper() {
-  return (
-    <Suspense fallback={<SignUpFormSkeleton />}>
-      <SignUpForm />
-    </Suspense>
-  );
-}
+export default SignUpForm;

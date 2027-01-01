@@ -1,8 +1,7 @@
 "use client";
 
 import type React from "react";
-import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -295,7 +294,7 @@ export default function HomePage({ releaseInfo }: Props) {
           <div className="relative px-6 pb-16 pt-16 md:px-12 md:pb-20 md:pt-24">
             {version && (
               <Link
-                href="/download"
+                to="/download"
                 className="lp-rise group mb-8 inline-flex items-center gap-2 rounded-full border bg-background py-1 pl-1 pr-3 text-xs text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
               >
                 <span className="rounded-full bg-foreground px-2 py-0.5 font-medium text-background">
@@ -350,7 +349,7 @@ export default function HomePage({ releaseInfo }: Props) {
                 variant="outline"
                 className="h-11 rounded-full px-6"
               >
-                <Link href="/pricing">View pricing</Link>
+                <Link to="/pricing">View pricing</Link>
               </Button>
             </div>
 
@@ -366,20 +365,22 @@ export default function HomePage({ releaseInfo }: Props) {
           <div className="relative px-4 pb-4 md:px-12 md:pb-12">
             <div className="rounded-xl border bg-muted/50 p-1.5 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.12)] md:p-2 dark:shadow-none">
               <div className="overflow-hidden rounded-lg border bg-background">
-                <Image
+                <img
                   src="/Assets/app-light.png"
                   alt="GenMeta desktop app showing generated titles, descriptions and keywords"
                   width={1366}
                   height={768}
-                  priority
+                  loading="eager"
+                  fetchPriority="high"
                   className="h-auto w-full dark:hidden"
                 />
-                <Image
+                <img
                   src="/Assets/app-dark.png"
                   alt="GenMeta desktop app showing generated titles, descriptions and keywords"
                   width={1366}
                   height={768}
-                  priority
+                  loading="eager"
+                  fetchPriority="high"
                   className="hidden h-auto w-full dark:block"
                 />
               </div>
@@ -660,7 +661,7 @@ export default function HomePage({ releaseInfo }: Props) {
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
                 Can&apos;t find what you need?{" "}
                 <Link
-                  href="/contact"
+                  to="/contact"
                   className="text-foreground underline underline-offset-4"
                 >
                   Contact us
@@ -729,7 +730,7 @@ export default function HomePage({ releaseInfo }: Props) {
                 variant="outline"
                 className="h-11 gap-1 rounded-full px-6"
               >
-                <Link href="/pricing">
+                <Link to="/pricing">
                   Compare plans
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
@@ -975,7 +976,7 @@ export const Footer = () => {
       <div className="mx-auto max-w-325 px-6 py-14 md:border-x md:px-12">
         <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-6">
           <div className="sm:col-span-2 md:col-span-2">
-            <Link href="/" className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-80">
+            <Link to="/" className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-80">
               <svg viewBox="0 0 106.37 106.37" className="h-8 w-8 shrink-0" aria-hidden>
                 <defs>
                   <linearGradient id="ft-lg" x1="9.2" y1="8.82" x2="35.33" y2="35.93" gradientUnits="userSpaceOnUse">
@@ -1029,7 +1030,7 @@ export const Footer = () => {
                 {group.links.map((link) => (
                   <li key={link.href}>
                     <Link
-                      href={link.href}
+                      to={link.href as never}
                       className="text-muted-foreground transition-colors hover:text-foreground"
                     >
                       {link.label}
@@ -1047,14 +1048,14 @@ export const Footer = () => {
             reserved.
           </p>
           <div className="w-full max-w-65 opacity-80">
-            <Image
+            <img
               src="/Assets/Payment Gateway Dark.png"
               alt="Supported payment methods"
               width={300}
               height={60}
               className="h-auto w-full dark:hidden"
             />
-            <Image
+            <img
               src="/Assets/Payment Gateway Light.png"
               alt="Supported payment methods"
               width={300}

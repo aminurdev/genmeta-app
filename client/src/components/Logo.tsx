@@ -1,21 +1,18 @@
-"use client";
-
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 
 export function Logo() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton size="lg" asChild>
-          <Link href="/">
+          <Link to="/">
             <div className="flex aspect-square size-8 items-center justify-center rounded-lg text-sidebar-primary-foreground ">
-              <Image
+              <img
                 src="/Assets/SVG/icon.svg"
                 alt="GenMeta logo"
                 width={24}

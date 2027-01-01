@@ -1,5 +1,5 @@
 import type React from "react";
-import Link from "next/link";
+import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 /**
@@ -41,7 +41,7 @@ export function LegalLayout({
 
         <footer className="mt-16 border-t pt-8">
           <Link
-            href="/"
+            to="/"
             className="text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             ← Back to home
@@ -143,7 +143,7 @@ export function A({
       {children}
     </a>
   ) : (
-    <Link href={href} className={cls}>
+    <Link to={href as never} className={cls}>
       {children}
     </Link>
   );

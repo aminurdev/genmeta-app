@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
+import { useLocation, useRouter } from "@tanstack/react-router";
 import {
   Bell,
   Check,
@@ -77,8 +76,9 @@ export function NotificationCenter({
   userRole,
 }: NotificationCenterProps) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const searchParams = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
 
   const isAdminConsole =
     scope === "admin" &&
@@ -113,7 +113,11 @@ export function NotificationCenter({
       params.set("tab", validTab);
     }
     const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    router.navigate({
+      href: qs ? `${pathname}?${qs}` : pathname,
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   useNotificationStream({
@@ -393,18 +397,19 @@ export function NotificationCenter({
 
                         {item.actionUrl && (
                           <div className="pt-0.5">
-                            <Link
-                              href={item.actionUrl}
+                            <button
+                              type="button"
                               onClick={() => {
                                 if (!item.isRead) {
                                   markReadMutation.mutate(item.id);
                                 }
+                                router.navigate({ href: item.actionUrl! });
                               }}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
                             >
                               <span>{item.actionLabel || "View details"}</span>
                               <ChevronRight className="h-3 w-3" />
-                            </Link>
+                            </button>
                           </div>
                         )}
                       </div>
