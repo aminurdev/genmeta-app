@@ -11,10 +11,14 @@ export function getRouter() {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 60 * 1000, // 1 minute cache freshness
-        gcTime: 5 * 60 * 1000,
+        // Stale-While-Revalidate (SWR): instant cached reads within 30s,
+        // automatic background refresh when stale or returning to the site.
+        staleTime: 30 * 1000,
+        gcTime: 10 * 60 * 1000,
         retry: 1,
-        refetchOnWindowFocus: false,
+        refetchOnWindowFocus: true,
+        refetchOnReconnect: true,
+        refetchOnMount: true,
       },
     },
   });

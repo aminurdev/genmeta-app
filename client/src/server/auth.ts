@@ -10,14 +10,24 @@ import {
   REFRESH_COOKIE_NAME,
 } from "@/lib/auth-constants";
 import type { AuthUser } from "@/types/auth";
+import { getSsrRequestContext } from "@/server/request-context";
 
 /**
  * Fetches the authenticated user on the server using incoming HttpOnly cookies.
+ * Reuses middleware-verified SSR request context when available to avoid
+ * duplicate /users/me or refresh-token calls during the same SSR request.
  * Silently rotates an expired access token when a valid refresh token cookie exists.
- * Used by route loaders / beforeLoad guards for both SSR and SPA transitions.
  */
 export const getSessionUserFn = createServerFn({ method: "GET" }).handler(
   async (): Promise<AuthUser | null> => {
+    const ssrCtx = getSsrRequestContext();
+    if (ssrCtx?.authChecked) {
+      if (ssrCtx.verifiedUser) {
+        setResponseHeader("Cache-Control", "private, no-store");
+      }
+      return ssrCtx.verifiedUser ?? null;
+    }
+
     const accessCookie = getCookie(ACCESS_COOKIE_NAME);
     const refreshCookie = getCookie(REFRESH_COOKIE_NAME);
 
@@ -25,7 +35,8 @@ export const getSessionUserFn = createServerFn({ method: "GET" }).handler(
       return null;
     }
 
-    const cookieHeader = getRequestHeader("cookie") ?? "";
+    const cookieHeader =
+      ssrCtx?.effectiveCookieHeader ?? getRequestHeader("cookie") ?? "";
     const backendApiUrl = getBackendApiUrl();
 
     if (accessCookie) {

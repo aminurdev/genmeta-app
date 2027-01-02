@@ -1,6 +1,9 @@
-"use client";
-
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/services/constants";
 import {
@@ -23,49 +26,67 @@ import type {
   UpdateSuperAdminEmailSettingsPayload,
 } from "@/types/admin";
 
-export function useSuperAdminOverviewQuery() {
-  return useQuery({
+export const superAdminOverviewQueryOptions = () =>
+  queryOptions({
     queryKey: QUERY_KEYS.superAdminOverview,
     queryFn: () => getSuperAdminOverview(),
     staleTime: 30 * 1000,
-    gcTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     refetchInterval: 30 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export const adminListQueryOptions = () =>
+  queryOptions({
+    queryKey: QUERY_KEYS.superAdminStaff,
+    queryFn: () => getAdminList(),
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
+
+export const aiApiKeysQueryOptions = () =>
+  queryOptions({
+    queryKey: QUERY_KEYS.superAdminAiKeys,
+    queryFn: () => getAiApiKeys(),
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
+
+export const superAdminEmailSettingsQueryOptions = () =>
+  queryOptions({
+    queryKey: QUERY_KEYS.superAdminEmailSettings,
+    queryFn: () => getSuperAdminEmailSettings(),
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
+
+export function useSuperAdminOverviewQuery() {
+  return useQuery(superAdminOverviewQueryOptions());
 }
 
 export function useAdminListQuery() {
-  return useQuery({
-    queryKey: QUERY_KEYS.superAdminStaff,
-    queryFn: () => getAdminList(),
-    staleTime: 60 * 1000,
-    gcTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
+  return useQuery(adminListQueryOptions());
 }
 
 export function useAiApiKeysQuery() {
-  return useQuery({
-    queryKey: QUERY_KEYS.superAdminAiKeys,
-    queryFn: () => getAiApiKeys(),
-    staleTime: 60 * 1000,
-    gcTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
+  return useQuery(aiApiKeysQueryOptions());
 }
 
 export function useSuperAdminEmailSettingsQuery(enabled = true) {
   return useQuery({
-    queryKey: QUERY_KEYS.superAdminEmailSettings,
-    queryFn: () => getSuperAdminEmailSettings(),
+    ...superAdminEmailSettingsQueryOptions(),
     enabled,
-    staleTime: 30 * 1000,
-    gcTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
   });
 }
 

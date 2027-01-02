@@ -13,6 +13,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { AuthProvider } from "@/components/providers/auth-provider";
+import { AutoRevalidateListener } from "@/components/providers/auto-revalidate";
 import {
   AnalyticsNoScript,
   AnalyticsScripts,
@@ -125,6 +126,7 @@ function RootComponent() {
       >
         <TooltipProvider>
           <AuthProvider>
+            <AutoRevalidateListener />
             <Outlet />
             <AnalyticsScripts />
             <PageViewTracker />

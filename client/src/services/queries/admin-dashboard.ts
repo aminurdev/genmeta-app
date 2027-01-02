@@ -1,8 +1,7 @@
-"use client";
-
 import { QUERY_KEYS } from "@/services/constants";
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -69,15 +68,19 @@ import type {
   UpdateWithdrawalPayload,
 } from "@/types/admin";
 
-export function useAdminOverviewQuery() {
-  return useQuery({
+export const adminOverviewQueryOptions = () =>
+  queryOptions({
     queryKey: QUERY_KEYS.adminOverview,
     queryFn: () => getAdminOverview(),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useAdminOverviewQuery() {
+  return useQuery(adminOverviewQueryOptions());
 }
 
 export function useRefreshAdminOverviewMutation() {
@@ -97,37 +100,51 @@ export function useRefreshAdminOverviewMutation() {
   });
 }
 
-export function useUserStatsQuery() {
-  return useQuery({
+export const userStatsQueryOptions = () =>
+  queryOptions({
     queryKey: QUERY_KEYS.usersStats,
     queryFn: () => getUserStats(),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useUserStatsQuery() {
+  return useQuery(userStatsQueryOptions());
 }
 
-export function useAllUsersQuery(queryParams: string) {
-  return useQuery({
+export const allUsersQueryOptions = (queryParams: string) =>
+  queryOptions({
     queryKey: QUERY_KEYS.allUsers(queryParams),
     queryFn: () => getAllUsers(queryParams),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useAllUsersQuery(queryParams: string) {
+  return useQuery(allUsersQueryOptions(queryParams));
 }
+
+export const appUserDetailsQueryOptions = (userId: string) =>
+  queryOptions({
+    queryKey: QUERY_KEYS.appUserDetails(userId),
+    queryFn: () => getAppUserDetails(userId),
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
 
 export function useAppUserDetailsQuery(userId: string) {
   return useQuery({
-    queryKey: QUERY_KEYS.appUserDetails(userId),
-    queryFn: () => getAppUserDetails(userId),
+    ...appUserDetailsQueryOptions(userId),
     enabled: Boolean(userId),
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
   });
 }
 
@@ -235,15 +252,19 @@ export function useResetDeviceMutation() {
   });
 }
 
-export function useGlobalDeviceSettingsQuery() {
-  return useQuery({
+export const globalDeviceSettingsQueryOptions = () =>
+  queryOptions({
     queryKey: QUERY_KEYS.deviceSettings,
     queryFn: () => getGlobalDeviceSettings(),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useGlobalDeviceSettingsQuery() {
+  return useQuery(globalDeviceSettingsQueryOptions());
 }
 
 export function useResetAllUsersDevicesMutation() {
@@ -343,28 +364,40 @@ export function useAddCreditsMutation() {
   });
 }
 
-export function usePaymentsHistoryQuery(params: GetPaymentsHistoryParams = {}) {
-  return useQuery({
+export const paymentsHistoryQueryOptions = (
+  params: GetPaymentsHistoryParams = {}
+) =>
+  queryOptions({
     queryKey: QUERY_KEYS.paymentsHistory(params),
     queryFn: () => getPaymentsHistory(params),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function usePaymentsHistoryQuery(params: GetPaymentsHistoryParams = {}) {
+  return useQuery(paymentsHistoryQueryOptions(params));
 }
+
+export const adminPaymentTransactionsQueryOptions = (
+  params: GetAdminPaymentTransactionsParams = {}
+) =>
+  queryOptions({
+    queryKey: QUERY_KEYS.adminPaymentTransactions(params),
+    queryFn: () => getAdminPaymentTransactions(params),
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
 
 export function useAdminPaymentTransactionsQuery(
   params: GetAdminPaymentTransactionsParams = {}
 ) {
-  return useQuery({
-    queryKey: QUERY_KEYS.adminPaymentTransactions(params),
-    queryFn: () => getAdminPaymentTransactions(params),
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
+  return useQuery(adminPaymentTransactionsQueryOptions(params));
 }
 
 export function useRefreshPaymentsMutation() {
@@ -481,15 +514,19 @@ export function useVerifyPaystationTrxMutation() {
   });
 }
 
-export function useAllReferralQuery(params?: GetAllReferralsParams) {
-  return useQuery({
+export const allReferralQueryOptions = (params?: GetAllReferralsParams) =>
+  queryOptions({
     queryKey: QUERY_KEYS.allReferral(params),
     queryFn: () => getAllReferral(params),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useAllReferralQuery(params?: GetAllReferralsParams) {
+  return useQuery(allReferralQueryOptions(params));
 }
 
 export function useRefreshReferralsMutation() {
@@ -511,15 +548,21 @@ export function useRefreshReferralsMutation() {
   });
 }
 
-export function useReferralByUserIdQuery(userId: string) {
-  return useQuery({
+export const referralByUserQueryOptions = (userId: string) =>
+  queryOptions({
     queryKey: QUERY_KEYS.referralByUser(userId),
     queryFn: () => getAllReferralByUserId(userId),
-    enabled: Boolean(userId),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
+  });
+
+export function useReferralByUserIdQuery(userId: string) {
+  return useQuery({
+    ...referralByUserQueryOptions(userId),
+    enabled: Boolean(userId),
   });
 }
 
@@ -540,26 +583,34 @@ export function useRefreshReferralByUserMutation(userId: string) {
   });
 }
 
-export function usePricingPlansQuery(params?: GetPricingPlansParams) {
-  return useQuery({
+export const pricingPlansQueryOptions = (params?: GetPricingPlansParams) =>
+  queryOptions({
     queryKey: QUERY_KEYS.pricingPlans(params),
     queryFn: () => getPricingPlans(params),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function usePricingPlansQuery(params?: GetPricingPlansParams) {
+  return useQuery(pricingPlansQueryOptions(params));
 }
 
-export function usePromoCodesQuery(params?: GetPromoCodesParams) {
-  return useQuery({
+export const promoCodesQueryOptions = (params?: GetPromoCodesParams) =>
+  queryOptions({
     queryKey: QUERY_KEYS.promoCodes(params),
     queryFn: () => getPromoCodes(params),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function usePromoCodesQuery(params?: GetPromoCodesParams) {
+  return useQuery(promoCodesQueryOptions(params));
 }
 
 export function useRefreshPricingManagementMutation() {
@@ -593,26 +644,34 @@ export function useRefreshPricingManagementMutation() {
   });
 }
 
-export function useSchedulerStatusQuery() {
-  return useQuery({
+export const schedulerStatusQueryOptions = () =>
+  queryOptions({
     queryKey: QUERY_KEYS.schedulerStatus,
     queryFn: () => getSchedulerStatus(),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useSchedulerStatusQuery() {
+  return useQuery(schedulerStatusQueryOptions());
 }
 
-export function useMaintenanceStatsQuery() {
-  return useQuery({
+export const maintenanceStatsQueryOptions = () =>
+  queryOptions({
     queryKey: QUERY_KEYS.maintenanceStats,
     queryFn: () => getMaintenanceStats(),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useMaintenanceStatsQuery() {
+  return useQuery(maintenanceStatsQueryOptions());
 }
 
 export function useRefreshSchedulerMutation() {
@@ -798,18 +857,24 @@ export function useWithdrawalNotificationsQuery() {
   });
 }
 
-export function useAdminProcessErrorsQuery(
+export const adminProcessErrorsQueryOptions = (
   params: GetAdminProcessErrorsParams = {}
-) {
-  return useQuery({
+) =>
+  queryOptions({
     queryKey: QUERY_KEYS.adminProcessErrors(params),
     queryFn: () => getAdminProcessErrors(params),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useAdminProcessErrorsQuery(
+  params: GetAdminProcessErrorsParams = {}
+) {
+  return useQuery(adminProcessErrorsQueryOptions(params));
 }
 
 export function useRefreshAdminProcessErrorsMutation() {

@@ -6,14 +6,13 @@ import {
   REFRESH_COOKIE_NAME,
   SESSION_HINT_COOKIE_NAME,
 } from "@/lib/auth-constants";
+import type { AuthUser } from "@/types/auth";
+import {
+  mergeSetCookiesIntoCookieHeader,
+  runWithSsrRequestContext,
+} from "@/server/request-context";
 
-interface VerifiedUser {
-  _id?: string;
-  userId?: string;
-  name?: string;
-  email?: string;
-  role?: "user" | "admin" | "superAdmin";
-}
+type VerifiedUser = AuthUser;
 
 const PERMANENT_REDIRECTS: Record<string, string> = {
   "/ai-metadata-generator-for-adobe-stock": "/for-adobe-stock",
@@ -160,7 +159,14 @@ export const authProxyMiddleware = createMiddleware().server(
           307
         );
       }
-      return next();
+      return runWithSsrRequestContext(
+        {
+          verifiedUser: null,
+          authChecked: true,
+          effectiveCookieHeader: cookieHeader,
+        },
+        () => next()
+      );
     }
 
     const backendApiUrl = getBackendApiUrl();
@@ -230,7 +236,14 @@ export const authProxyMiddleware = createMiddleware().server(
         );
       }
 
-      const result = await next();
+      const result = await runWithSsrRequestContext(
+        {
+          verifiedUser: null,
+          authChecked: true,
+          effectiveCookieHeader: "",
+        },
+        () => next()
+      );
       if (backendRejected) {
         appendClearedAuthCookies(result.response.headers);
       }
@@ -268,7 +281,19 @@ export const authProxyMiddleware = createMiddleware().server(
       }
     }
 
-    const result = await next();
+    const effectiveCookieHeader =
+      rotatedSetCookies.length > 0
+        ? mergeSetCookiesIntoCookieHeader(cookieHeader, rotatedSetCookies)
+        : cookieHeader;
+
+    const result = await runWithSsrRequestContext(
+      {
+        verifiedUser,
+        authChecked: true,
+        effectiveCookieHeader,
+      },
+      () => next()
+    );
     if (rotatedSetCookies.length > 0) {
       appendSetCookies(result.response.headers, rotatedSetCookies);
     }

@@ -1,7 +1,6 @@
-"use client";
-
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -24,38 +23,50 @@ export const BACKUP_QUERY_KEYS = {
     ["admin", "backup", "history", params ?? {}] as const,
 };
 
-export function useBackupConnectionQuery() {
-  return useQuery({
+export const backupConnectionQueryOptions = () =>
+  queryOptions({
     queryKey: BACKUP_QUERY_KEYS.connection,
     queryFn: () => testBackupConnection(),
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
-}
 
-export function useBackupStatusQuery() {
-  return useQuery({
+export const backupStatusQueryOptions = () =>
+  queryOptions({
     queryKey: BACKUP_QUERY_KEYS.status,
     queryFn: () => getBackupStatus(),
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
-}
 
-export function useBackupHistoryQuery(params?: GetBackupHistoryParams) {
-  return useQuery({
+export const backupHistoryQueryOptions = (params?: GetBackupHistoryParams) =>
+  queryOptions({
     queryKey: BACKUP_QUERY_KEYS.history(params),
     queryFn: () => getBackupHistory(params),
     placeholderData: keepPreviousData,
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export function useBackupConnectionQuery() {
+  return useQuery(backupConnectionQueryOptions());
+}
+
+export function useBackupStatusQuery() {
+  return useQuery(backupStatusQueryOptions());
+}
+
+export function useBackupHistoryQuery(params?: GetBackupHistoryParams) {
+  return useQuery(backupHistoryQueryOptions(params));
 }
 
 export function useTestBackupConnectionMutation() {

@@ -1,9 +1,9 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
-import { ENV } from "../lib/env";
+import { ENV, getAppUrl, getBackendApiUrl } from "../lib/env";
 import { getServerCookieHeader } from "../lib/cookies-server";
 
 const isBrowser = typeof window !== "undefined";
-const API_BASE_URL = isBrowser ? "/api/v1" : ENV.backendApiUrl;
+const API_BASE_URL = isBrowser ? "/api/v1" : getBackendApiUrl();
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -12,20 +12,25 @@ export const api = axios.create({
     "Content-Type": "application/json",
     Accept: "application/json",
   },
-  timeout: 30000,
+  timeout: isBrowser ? 30000 : 8000,
 });
 
-// Forward request cookies during SSR
+// Forward request cookies and resolve runtime backend URL during SSR
 api.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     if (typeof window === "undefined") {
+      config.baseURL = getBackendApiUrl();
+      if (!config.timeout || config.timeout > 10000) {
+        config.timeout = 8000;
+      }
       try {
         const cookieHeader = await getServerCookieHeader();
         if (cookieHeader && !config.headers.Cookie) {
           config.headers.Cookie = cookieHeader;
         }
-        if (!config.headers.Origin && ENV.appUrl) {
-          config.headers.Origin = ENV.appUrl;
+        const appUrl = getAppUrl() || ENV.appUrl;
+        if (!config.headers.Origin && appUrl) {
+          config.headers.Origin = appUrl;
         }
       } catch {
         // Non-fatal outside request context

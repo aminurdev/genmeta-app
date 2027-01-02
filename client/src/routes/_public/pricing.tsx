@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import PricingPage from "@/features/pricing/pricing-page";
 import { createMetadata } from "@/lib/seo";
+import { allPricingQueryOptions } from "@/services/queries/pricing";
 
 export const Route = createFileRoute("/_public/pricing")({
+  loader: async ({ context }) => {
+    await context.queryClient.prefetchQuery(allPricingQueryOptions());
+  },
   head: () =>
     createMetadata({
       title: "Pricing & Plans — Free and Premium Stock Metadata | GenMeta",

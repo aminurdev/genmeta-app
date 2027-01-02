@@ -14,6 +14,11 @@ import {
 export const getServerCookieHeader = createIsomorphicFn()
   .server(async (): Promise<string> => {
     try {
+      const { getSsrRequestContext } = await import("@/server/request-context");
+      const ssrCtx = getSsrRequestContext();
+      if (ssrCtx?.effectiveCookieHeader) {
+        return ssrCtx.effectiveCookieHeader;
+      }
       return getRequestHeader("cookie") ?? "";
     } catch {
       return "";

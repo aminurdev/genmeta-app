@@ -15,6 +15,25 @@ import {
 import { getClientCookie } from "@/lib/cookies-client";
 import { SESSION_HINT_COOKIE_NAME } from "@/lib/auth-constants";
 
+const APP_SYNC_CHANNEL = "genmeta-app-sync";
+
+function broadcastAuthSync(type: "auth-refresh" | "auth-logout") {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return;
+  }
+  try {
+    const channel = new BroadcastChannel(APP_SYNC_CHANNEL);
+    channel.postMessage({ type, timestamp: Date.now() });
+    channel.close();
+  } catch {
+    // Ignore unsupported or restricted BroadcastChannel environments
+  }
+}
+
+export interface RefreshUserOptions {
+  silent?: boolean;
+}
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
@@ -22,7 +41,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
-  refreshUser: () => Promise<User | null>;
+  refreshUser: (options?: RefreshUserOptions) => Promise<User | null>;
   logout: () => Promise<void>;
 }
 
@@ -47,19 +66,27 @@ export function AuthProvider({
   const [user, setUser] = useState<User | null>(initialUser);
   const [isLoading, setIsLoading] = useState(!initialUser);
 
-  const refreshUser = useCallback(async (): Promise<User | null> => {
-    try {
-      setIsLoading(true);
-      const currentUser = await getCurrentUser(true);
-      setUser(currentUser);
-      return currentUser;
-    } catch {
-      setUser(null);
-      return null;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const refreshUser = useCallback(
+    async (options?: RefreshUserOptions): Promise<User | null> => {
+      const silent = options?.silent ?? false;
+      try {
+        if (!silent) {
+          setIsLoading(true);
+        }
+        const currentUser = await getCurrentUser(true);
+        setUser(currentUser);
+        return currentUser;
+      } catch {
+        setUser(null);
+        return null;
+      } finally {
+        if (!silent) {
+          setIsLoading(false);
+        }
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (initialUser) {
@@ -69,7 +96,7 @@ export function AuthProvider({
     }
 
     if (getClientCookie(SESSION_HINT_COOKIE_NAME) === "1") {
-      refreshUser();
+      void refreshUser();
     } else {
       setUser(null);
       setIsLoading(false);
@@ -79,6 +106,7 @@ export function AuthProvider({
   const logout = useCallback(async () => {
     await authLogout();
     setUser(null);
+    broadcastAuthSync("auth-logout");
     if (typeof window !== "undefined") {
       window.location.href = "/login";
     }

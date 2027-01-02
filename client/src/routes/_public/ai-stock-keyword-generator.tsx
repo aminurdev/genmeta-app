@@ -93,7 +93,7 @@ const FAQS = [
 
 export const Route = createFileRoute("/_public/ai-stock-keyword-generator")({
   loader: async () => ({ releaseInfo: await getLatestRelease() }),
-  staleTime: 60 * 60 * 1000,
+  staleTime: 5 * 60 * 1000,
   head: () =>
     createMetadata({
       title: "AI Stock Keyword Generator — Generate Keywords from Images | GenMeta",

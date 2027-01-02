@@ -1,5 +1,3 @@
-"use client";
-
 import { QUERY_KEYS } from "@/services/constants";
 import {
   getActiveSessions,
@@ -14,50 +12,71 @@ import {
   requestWithdraw,
 } from "@/services/dashboard";
 import { RequestWithdrawPayload } from "@/types/dashboard";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
-export function useOverviewQuery() {
-  return useQuery({
+export const overviewQueryOptions = () =>
+  queryOptions({
     queryKey: QUERY_KEYS.overview,
     queryFn: getOverview,
-    staleTime: 60 * 1000, // 1 minute fresh
-    gcTime: 10 * 60 * 1000, // 10 minutes cache
-    refetchOnWindowFocus: false,
+    staleTime: 30 * 1000, // 30s fresh cache, auto-revalidates on tab return
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: 1,
   });
+
+export const profileQueryOptions = () =>
+  queryOptions({
+    queryKey: QUERY_KEYS.profile,
+    queryFn: getProfile,
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
+
+export const activeSessionsQueryOptions = () =>
+  queryOptions({
+    queryKey: QUERY_KEYS.activeSessions,
+    queryFn: getActiveSessions,
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
+
+export const referralDetailsQueryOptions = () =>
+  queryOptions({
+    queryKey: QUERY_KEYS.referralDetails,
+    queryFn: getReferralDetails,
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 1,
+  });
+
+export function useOverviewQuery() {
+  return useQuery(overviewQueryOptions());
 }
 
 export function useProfileQuery() {
-  return useQuery({
-    queryKey: QUERY_KEYS.profile,
-    queryFn: getProfile,
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
+  return useQuery(profileQueryOptions());
 }
 
 export function useActiveSessionsQuery() {
-  return useQuery({
-    queryKey: QUERY_KEYS.activeSessions,
-    queryFn: getActiveSessions,
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
+  return useQuery(activeSessionsQueryOptions());
 }
 
 export function useReferralDetailsQuery() {
-  return useQuery({
-    queryKey: QUERY_KEYS.referralDetails,
-    queryFn: getReferralDetails,
-    staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
+  return useQuery(referralDetailsQueryOptions());
 }
 
 export function useInvalidateDashboard() {

@@ -3,8 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import AdminUserReferralDashboard from "@/features/admin/referral/user-referral-details";
 import { ReferralDetailSkeleton } from "@/features/admin/referral/referral-skeleton";
 import { createMetadata } from "@/lib/seo";
+import { referralByUserQueryOptions } from "@/services/queries/admin-dashboard";
 
 export const Route = createFileRoute("/admin/referral/$userId")({
+  loader: async ({ context, params }) => {
+    await context.queryClient.prefetchQuery(
+      referralByUserQueryOptions(decodeURIComponent(params.userId))
+    );
+  },
   head: () =>
     createMetadata({
       title: "User Referral Details",

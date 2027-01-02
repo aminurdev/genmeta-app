@@ -94,7 +94,7 @@ const FAQS = [
 
 export const Route = createFileRoute("/_public/microstock-metadata-generator")({
   loader: async () => ({ releaseInfo: await getLatestRelease() }),
-  staleTime: 60 * 60 * 1000,
+  staleTime: 5 * 60 * 1000,
   head: () =>
     createMetadata({
       title: "Microstock Metadata Generator — AI Keywording Software | GenMeta",

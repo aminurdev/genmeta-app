@@ -1,4 +1,5 @@
 import {
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -48,16 +49,44 @@ function broadcastCrossTabSync(reason: string) {
   }
 }
 
+export const notificationsQueryOptions = (params: NotificationsListParams = {}) =>
+  queryOptions({
+    queryKey: QUERY_KEYS.notifications(params as Record<string, unknown>),
+    queryFn: () => getNotifications(params),
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    staleTime: 20_000,
+  });
+
+export const unreadNotificationCountQueryOptions = (
+  scope: NotificationScope = "user"
+) =>
+  queryOptions({
+    queryKey: QUERY_KEYS.notificationsUnreadCount(scope),
+    queryFn: () => getUnreadNotificationCount(scope),
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    staleTime: 15_000,
+  });
+
+export const notificationPreferencesQueryOptions = (
+  scope: NotificationScope = "user"
+) =>
+  queryOptions({
+    queryKey: QUERY_KEYS.notificationPreferences(scope),
+    queryFn: () => getNotificationPreferences(scope),
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    staleTime: 2 * 60 * 1000,
+  });
+
 export function useNotificationsQuery(
   params: NotificationsListParams = {},
   options?: { enabled?: boolean }
 ) {
   return useQuery({
-    queryKey: QUERY_KEYS.notifications(params as Record<string, unknown>),
-    queryFn: () => getNotifications(params),
+    ...notificationsQueryOptions(params),
     enabled: options?.enabled ?? true,
-    refetchOnWindowFocus: true,
-    staleTime: 20_000,
   });
 }
 
@@ -67,12 +96,9 @@ export function useUnreadNotificationCountQuery(
 ) {
   const sseConnected = options?.sseConnected ?? false;
   return useQuery({
-    queryKey: QUERY_KEYS.notificationsUnreadCount(scope),
-    queryFn: () => getUnreadNotificationCount(scope),
+    ...unreadNotificationCountQueryOptions(scope),
     enabled: options?.enabled ?? true,
     refetchInterval: sseConnected ? 5 * 60 * 1000 : 45 * 1000,
-    refetchOnWindowFocus: true,
-    staleTime: 15_000,
   });
 }
 
@@ -81,10 +107,8 @@ export function useNotificationPreferencesQuery(
   options?: { enabled?: boolean }
 ) {
   return useQuery({
-    queryKey: QUERY_KEYS.notificationPreferences(scope),
-    queryFn: () => getNotificationPreferences(scope),
+    ...notificationPreferencesQueryOptions(scope),
     enabled: options?.enabled ?? true,
-    staleTime: 2 * 60 * 1000,
   });
 }
 

@@ -98,7 +98,7 @@ const FAQS = [
 
 export const Route = createFileRoute("/_public/for-adobe-stock")({
   loader: async () => ({ releaseInfo: await getLatestRelease() }),
-  staleTime: 60 * 60 * 1000,
+  staleTime: 5 * 60 * 1000,
   head: () =>
     createMetadata({
       title: "Adobe Stock Metadata Generator — AI Keywords & Titles | GenMeta",

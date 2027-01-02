@@ -93,7 +93,7 @@ const FAQS = [
 
 export const Route = createFileRoute("/_public/for-stock-video")({
   loader: async () => ({ releaseInfo: await getLatestRelease() }),
-  staleTime: 60 * 60 * 1000,
+  staleTime: 5 * 60 * 1000,
   head: () =>
     createMetadata({
       title: "AI Metadata Generator for Stock Videos & Footage | GenMeta",

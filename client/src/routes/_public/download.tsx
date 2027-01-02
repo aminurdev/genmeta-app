@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_public/download")({
     const releaseInfo = await getLatestRelease();
     return { releaseInfo };
   },
-  staleTime: 60 * 60 * 1000,
+  staleTime: 5 * 60 * 1000,
   head: () =>
     createMetadata({
       title: "Download GenMeta for Windows — AI Stock Metadata Generator",

@@ -75,6 +75,11 @@ async function proxyToBackend(request: Request, splat: string) {
       }
     }
 
+    // Ensure browsers/proxies never serve stale private API responses unless upstream opts in
+    if (!responseHeaders.has("cache-control")) {
+      responseHeaders.set("Cache-Control", "private, no-store");
+    }
+
     return new Response(upstreamResponse.body, {
       status: upstreamResponse.status,
       statusText: upstreamResponse.statusText,

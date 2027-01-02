@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_public/")({
     const releaseInfo = await getLatestRelease();
     return { releaseInfo };
   },
-  staleTime: 60 * 60 * 1000,
+  staleTime: 5 * 60 * 1000,
   head: () =>
     createMetadata({
       title: "GenMeta — AI Metadata Generator for Adobe Stock & Microstock",
